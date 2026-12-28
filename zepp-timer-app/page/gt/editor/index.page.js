@@ -9,12 +9,13 @@
  *  - Larger icon-only Cancel & OK buttons filling the entire bottom space
  */
 import * as hmUI from "@zos/ui";
-import * as timer from "@zos/timer";
 import { back, push } from "@zos/router";
 import { setScrollLock } from "@zos/page";
-import { onDigitalCrown, offDigitalCrown } from "@zos/interaction";
+import { onDigitalCrown, offDigitalCrown, KEY_HOME } from "@zos/interaction";
 import { getText } from "@zos/i18n";
-import { log as Logger } from "@zos/utils";
+import { log as Logger, px } from "@zos/utils";
+
+import { SafePage } from "../../../services/safeLifecycle.js";
 
 import {
   TimerEditorLogic,
@@ -37,10 +38,10 @@ const logger = Logger.getLogger("apto-editor-page");
 
 const MONITOR_INTERVAL_MS = 500;
 const ANIM_INTERVAL_MS = 33; // ~30 FPS smooth horizontal carousel & toggle slide
-const STRIP_DRAG_THRESHOLD_PX = 6;
 const TOGGLE_ANIM_LERP = 0.36;
 const TOGGLE_ANIM_EPSILON = 0.02;
 const CAROUSEL_SLOT_COUNT = 4;
+const SCALED_TOUCH_DRAG_STEP_Y_PX = px(TOUCH_DRAG_STEP_Y_PX);
 
 function disableTouch(widget) {
   if (widget && typeof widget.setEnable === "function") {
@@ -48,7 +49,7 @@ function disableTouch(widget) {
   }
 }
 
-Page({
+SafePage("EditorPage", {
   state: {
     params: {},
     logic: null,
@@ -64,8 +65,10 @@ Page({
     tickKnobProgress: 0,
     stripActiveBg: null,
     stripSlotWidgets: [],
-    okBtn: null,
+    okBtnEnabled: null,
+    okBtnDisabled: null,
     okIcon: null,
+    widgetListeners: [],
     dragColState: null,
     dragStripState: null,
     crownActive: false,
@@ -78,6 +81,7 @@ Page({
     this.state.params = parseRouteParams(rawParams);
     this.state.colWidgets = [];
     this.state.stripSlotWidgets = [];
+    this.state.widgetListeners = [];
     this.state.dragColState = null;
     this.state.dragStripState = null;
     this.state.crownActive = false;
@@ -141,7 +145,29 @@ Page({
     this.syncAllWidgets();
 
     this.bindDigitalCrown();
-    this.startBackgroundMonitor();
+    if (timerManager.hasRunningSessions()) {
+      this.startBackgroundMonitor();
+    }
+  },
+
+  addWidgetListener(widget, eventId, handler) {
+    if (!widget || typeof widget.addEventListener !== "function") return;
+    widget.addEventListener(eventId, handler);
+    this.state.widgetListeners.push({ widget, eventId, handler });
+  },
+
+  clearWidgetListeners() {
+    for (let i = 0; i < this.state.widgetListeners.length; i++) {
+      const { widget, eventId, handler } = this.state.widgetListeners[i];
+      try {
+        if (widget && typeof widget.removeEventListener === "function") {
+          widget.removeEventListener(eventId, handler);
+        }
+      } catch {
+        // ignore already destroyed widget
+      }
+    }
+    this.state.widgetListeners = [];
   },
 
   renderKeepScreenOnOption() {
@@ -174,16 +200,14 @@ Page({
       h,
       radius: r,
       line_width: 1,
-      color: EDITOR_COLORS.BORDER_IDLE,
-      enable: false
+      color: EDITOR_COLORS.BORDER_IDLE
     });
     disableTouch(this.state.keepBorder);
 
     const icon = hmUI.createWidget(hmUI.widget.IMG, {
       x: EDITOR_LAYOUT.KEEP_ICON_X,
       y: y + Math.floor((h - EDITOR_LAYOUT.KEEP_ICON_SIZE) / 2),
-      src: "image/ic_screen_on.png",
-      enable: false
+      src: "image/ic_screen_on.png"
     });
     disableTouch(icon);
 
@@ -196,8 +220,7 @@ Page({
       color: EDITOR_COLORS.TEXT_PRIMARY,
       text_size: EDITOR_LAYOUT.KEEP_LABEL_SIZE,
       align_h: hmUI.align.LEFT,
-      align_v: hmUI.align.CENTER_V,
-      enable: false
+      align_v: hmUI.align.CENTER_V
     });
     disableTouch(label);
 
@@ -208,8 +231,7 @@ Page({
       w: EDITOR_LAYOUT.KEEP_TOGGLE_W,
       h: EDITOR_LAYOUT.KEEP_TOGGLE_H,
       radius: EDITOR_LAYOUT.KEEP_TOGGLE_RADIUS,
-      color: EDITOR_COLORS.TOGGLE_OFF,
-      enable: false
+      color: EDITOR_COLORS.TOGGLE_OFF
     });
     disableTouch(this.state.keepToggleTrack);
 
@@ -221,8 +243,7 @@ Page({
       w: knobSize,
       h: knobSize,
       radius: Math.floor(knobSize / 2),
-      color: EDITOR_COLORS.TEXT_PRIMARY,
-      enable: false
+      color: EDITOR_COLORS.TEXT_PRIMARY
     });
     disableTouch(this.state.keepToggleKnob);
   },
@@ -238,8 +259,7 @@ Page({
         text: ":",
         color: EDITOR_COLORS.TEXT_MUTED,
         text_size: EDITOR_LAYOUT.COLON_TEXT_SIZE,
-        ...CENTER_ALIGN,
-        enable: false
+        ...CENTER_ALIGN
       });
       disableTouch(colon);
     }
@@ -267,8 +287,7 @@ Page({
         h,
         radius: EDITOR_LAYOUT.COL_RADIUS,
         line_width: 2,
-        color: EDITOR_COLORS.BORDER_IDLE,
-        enable: false
+        color: EDITOR_COLORS.BORDER_IDLE
       });
       disableTouch(border);
 
@@ -280,8 +299,7 @@ Page({
         text: "00",
         color: EDITOR_COLORS.TEXT_DIM,
         text_size: EDITOR_LAYOUT.PREV_TEXT_SIZE,
-        ...CENTER_ALIGN,
-        enable: false
+        ...CENTER_ALIGN
       });
       disableTouch(prevText);
 
@@ -293,8 +311,7 @@ Page({
         text: "00",
         color: EDITOR_COLORS.TEXT_PRIMARY,
         text_size: EDITOR_LAYOUT.CURR_TEXT_SIZE,
-        ...CENTER_ALIGN,
-        enable: false
+        ...CENTER_ALIGN
       });
       disableTouch(currText);
 
@@ -306,8 +323,7 @@ Page({
         text: "00",
         color: EDITOR_COLORS.TEXT_DIM,
         text_size: EDITOR_LAYOUT.NEXT_TEXT_SIZE,
-        ...CENTER_ALIGN,
-        enable: false
+        ...CENTER_ALIGN
       });
       disableTouch(nextText);
 
@@ -317,7 +333,7 @@ Page({
   },
 
   bindColumnTouch(targetWidget, colIdx, colY, colH) {
-    targetWidget.addEventListener(hmUI.event.CLICK_DOWN, (info) => {
+    this.addWidgetListener(targetWidget, hmUI.event.CLICK_DOWN, (info) => {
       this.state.logic.selectColumn(colIdx);
       this.syncColumns();
       this.state.dragColState = {
@@ -328,12 +344,12 @@ Page({
       };
     });
 
-    targetWidget.addEventListener(hmUI.event.MOVE, (info) => {
+    this.addWidgetListener(targetWidget, hmUI.event.MOVE, (info) => {
       const drag = this.state.dragColState;
       if (!drag || drag.colIdx !== colIdx) return;
 
       const diff = info.y - drag.lastStepY;
-      const { steps, consumedPx } = computeColumnDragSteps(diff, TOUCH_DRAG_STEP_Y_PX);
+      const { steps, consumedPx } = computeColumnDragSteps(diff, SCALED_TOUCH_DRAG_STEP_Y_PX);
       if (steps !== 0) {
         this.state.logic.stepColumn(colIdx, steps);
         drag.lastStepY += consumedPx;
@@ -344,7 +360,7 @@ Page({
       }
     });
 
-    targetWidget.addEventListener(hmUI.event.CLICK_UP, (info) => {
+    this.addWidgetListener(targetWidget, hmUI.event.CLICK_UP, (info) => {
       const drag = this.state.dragColState;
       this.state.dragColState = null;
       if (!drag || drag.colIdx !== colIdx || drag.moved) return;
@@ -380,8 +396,7 @@ Page({
       w,
       h,
       radius: r,
-      color: EDITOR_COLORS.SURFACE,
-      enable: false
+      color: EDITOR_COLORS.SURFACE
     });
     disableTouch(cardBg);
 
@@ -409,16 +424,14 @@ Page({
       h,
       radius: r,
       line_width: 1,
-      color: EDITOR_COLORS.BORDER_IDLE,
-      enable: false
+      color: EDITOR_COLORS.BORDER_IDLE
     });
     disableTouch(this.state.tickBorder);
 
     const icon = hmUI.createWidget(hmUI.widget.IMG, {
       x: EDITOR_LAYOUT.TICK_ICON_X,
       y: EDITOR_LAYOUT.TICK_ICON_Y,
-      src: "image/ic_ticking_sm.png",
-      enable: false
+      src: "image/ic_ticking_sm.png"
     });
     disableTouch(icon);
 
@@ -431,8 +444,7 @@ Page({
       color: EDITOR_COLORS.TEXT_PRIMARY,
       text_size: EDITOR_LAYOUT.TICK_LABEL_SIZE,
       align_h: hmUI.align.LEFT,
-      align_v: hmUI.align.CENTER_V,
-      enable: false
+      align_v: hmUI.align.CENTER_V
     });
     disableTouch(label);
 
@@ -442,8 +454,7 @@ Page({
       w: EDITOR_LAYOUT.TICK_TOGGLE_W,
       h: EDITOR_LAYOUT.TICK_TOGGLE_H,
       radius: EDITOR_LAYOUT.TICK_TOGGLE_RADIUS,
-      color: EDITOR_COLORS.TOGGLE_OFF,
-      enable: false
+      color: EDITOR_COLORS.TOGGLE_OFF
     });
     disableTouch(this.state.tickToggleTrack);
 
@@ -454,8 +465,7 @@ Page({
       w: knobSize,
       h: knobSize,
       radius: Math.floor(knobSize / 2),
-      color: EDITOR_COLORS.TEXT_PRIMARY,
-      enable: false
+      color: EDITOR_COLORS.TEXT_PRIMARY
     });
     disableTouch(this.state.tickToggleKnob);
 
@@ -483,8 +493,7 @@ Page({
       w: EDITOR_LAYOUT.STRIP_ACTIVE_W,
       h: EDITOR_LAYOUT.STRIP_ACTIVE_H,
       radius: EDITOR_LAYOUT.STRIP_ACTIVE_RADIUS,
-      color: EDITOR_COLORS.SURFACE_ACTIVE,
-      enable: false
+      color: EDITOR_COLORS.SURFACE_ACTIVE
     });
     disableTouch(this.state.stripActiveBg);
 
@@ -499,8 +508,7 @@ Page({
         text: "",
         color: EDITOR_COLORS.TEXT_DIM,
         text_size: EDITOR_LAYOUT.STRIP_SIDE_TEXT_SIZE,
-        ...CENTER_ALIGN,
-        enable: false
+        ...CENTER_ALIGN
       });
       disableTouch(slotText);
       this.state.stripSlotWidgets.push(slotText);
@@ -510,7 +518,7 @@ Page({
   },
 
   bindHorizontalStripTouch(stripWidget, stripX, stripW) {
-    stripWidget.addEventListener(hmUI.event.CLICK_DOWN, (info) => {
+    this.addWidgetListener(stripWidget, hmUI.event.CLICK_DOWN, (info) => {
       this.state.dragStripState = {
         startX: info.x,
         lastX: info.x,
@@ -518,14 +526,14 @@ Page({
       };
     });
 
-    stripWidget.addEventListener(hmUI.event.MOVE, (info) => {
+    this.addWidgetListener(stripWidget, hmUI.event.MOVE, (info) => {
       const drag = this.state.dragStripState;
       if (!drag) return;
 
       const dx = info.x - drag.lastX;
       if (dx === 0) return;
 
-      if (Math.abs(info.x - drag.startX) >= STRIP_DRAG_THRESHOLD_PX) {
+      if (Math.abs(info.x - drag.startX) >= EDITOR_LAYOUT.STRIP_DRAG_THRESHOLD) {
         drag.moved = true;
       }
 
@@ -542,7 +550,7 @@ Page({
       this.renderTickCarouselSlots();
     });
 
-    stripWidget.addEventListener(hmUI.event.CLICK_UP, (info) => {
+    this.addWidgetListener(stripWidget, hmUI.event.CLICK_UP, (info) => {
       const drag = this.state.dragStripState;
       this.state.dragStripState = null;
       if (!drag) return;
@@ -592,13 +600,22 @@ Page({
     const cancelIcon = hmUI.createWidget(hmUI.widget.IMG, {
       x: EDITOR_LAYOUT.CANCEL_ICON_X,
       y: EDITOR_LAYOUT.BOTTOM_ICON_Y,
-      src: "image/ic_close.png",
-      enable: false
+      src: "image/ic_close.png"
     });
     disableTouch(cancelIcon);
 
-    // Larger OK icon-only button filling bottom-right cap (disabled when duration === 0:00:00)
-    this.state.okBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
+    // Larger OK icon-only button (enabled & disabled variants toggled via prop.VISIBLE for API 3.0 compliance)
+    this.state.okBtnDisabled = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+      x: EDITOR_LAYOUT.OK_X,
+      y,
+      w: EDITOR_LAYOUT.OK_W,
+      h,
+      radius: EDITOR_LAYOUT.BOTTOM_BTN_RADIUS,
+      color: EDITOR_COLORS.BTN_DISABLED
+    });
+    disableTouch(this.state.okBtnDisabled);
+
+    this.state.okBtnEnabled = hmUI.createWidget(hmUI.widget.BUTTON, {
       x: EDITOR_LAYOUT.OK_X,
       y,
       w: EDITOR_LAYOUT.OK_W,
@@ -616,8 +633,7 @@ Page({
       y: EDITOR_LAYOUT.BOTTOM_ICON_Y,
       src: isLightColor(this.state.theme.hex)
         ? "image/ic_check_dark.png"
-        : "image/ic_check_light.png",
-      enable: false
+        : "image/ic_check_light.png"
     });
     disableTouch(this.state.okIcon);
   },
@@ -793,8 +809,8 @@ Page({
       : EDITOR_COLORS.TEXT_PRIMARY;
     const sideTextColor = enabled ? EDITOR_COLORS.TEXT_MUTED : EDITOR_COLORS.TEXT_DIM;
 
-    const minX = EDITOR_LAYOUT.STRIP_X + 2;
-    const maxRight = EDITOR_LAYOUT.STRIP_X + EDITOR_LAYOUT.STRIP_W - 2;
+    const minX = EDITOR_LAYOUT.STRIP_X + EDITOR_LAYOUT.STRIP_EDGE_PAD;
+    const maxRight = EDITOR_LAYOUT.STRIP_X + EDITOR_LAYOUT.STRIP_W - EDITOR_LAYOUT.STRIP_EDGE_PAD;
     const itemW = EDITOR_LAYOUT.STRIP_ITEM_W;
     const halfItemW = Math.floor(itemW / 2);
     const stride = EDITOR_LAYOUT.STRIP_ITEM_STRIDE;
@@ -845,11 +861,11 @@ Page({
   syncOkButton() {
     const canSave = this.state.logic.canSave;
     const accentHex = this.state.theme.hex;
-    this.state.okBtn.setProperty(hmUI.prop.MORE, {
-      normal_color: canSave ? accentHex : EDITOR_COLORS.BTN_DISABLED,
-      press_color: canSave ? dimColor(accentHex, 0.72) : EDITOR_COLORS.BTN_DISABLED
-    });
+    this.state.okBtnEnabled.setProperty(hmUI.prop.VISIBLE, canSave);
+    this.state.okBtnDisabled.setProperty(hmUI.prop.VISIBLE, !canSave);
     this.state.okIcon.setProperty(hmUI.prop.MORE, {
+      x: EDITOR_LAYOUT.OK_ICON_X,
+      y: EDITOR_LAYOUT.BOTTOM_ICON_Y,
       src: !canSave
         ? "image/ic_check_dim.png"
         : isLightColor(accentHex)
@@ -859,20 +875,15 @@ Page({
   },
 
   ensureAnimLoop() {
-    if (this.state.animTimer) return;
-    this.state.animTimer = timer.createTimer(
-      ANIM_INTERVAL_MS,
-      ANIM_INTERVAL_MS,
-      () => {
-        this.stepAnimations();
-      },
-      {}
-    );
+    if (this.state.animTimer !== null) return;
+    this.state.animTimer = setInterval(() => {
+      this.stepAnimations();
+    }, ANIM_INTERVAL_MS);
   },
 
   stopAnimLoop() {
-    if (this.state.animTimer) {
-      timer.stopTimer(this.state.animTimer);
+    if (this.state.animTimer !== null) {
+      clearInterval(this.state.animTimer);
       this.state.animTimer = null;
     }
   },
@@ -928,7 +939,8 @@ Page({
   bindDigitalCrown() {
     try {
       onDigitalCrown({
-        callback: (_key, degree) => {
+        callback: (key, degree) => {
+          if (KEY_HOME !== undefined && key !== KEY_HOME) return;
           const delta = this.state.logic.processCrownInput(degree, Date.now());
           if (delta === 0) return;
           haptic.scrollTick();
@@ -944,29 +956,24 @@ Page({
 
   startBackgroundMonitor() {
     this.stopBackgroundMonitor();
-    this.state.monitorTimer = timer.createTimer(
-      MONITOR_INTERVAL_MS,
-      MONITOR_INTERVAL_MS,
-      () => {
-        if (this.state.navigating) return;
-        const finishedId = timerManager.findAndClaimFinishedTimer(Date.now());
-        if (finishedId) {
-          this.state.navigating = true;
-          this.stopAnimLoop();
-          this.stopBackgroundMonitor();
-          push({
-            url: "page/gt/timer/index.page",
-            params: JSON.stringify({ timerId: finishedId, triggerFinishAlert: true })
-          });
-        }
-      },
-      {}
-    );
+    this.state.monitorTimer = setInterval(() => {
+      if (this.state.navigating) return;
+      const finishedId = timerManager.findAndClaimFinishedTimer(Date.now());
+      if (finishedId) {
+        this.state.navigating = true;
+        this.stopAnimLoop();
+        this.stopBackgroundMonitor();
+        push({
+          url: "page/gt/timer/index.page",
+          params: JSON.stringify({ timerId: finishedId, triggerFinishAlert: true })
+        });
+      }
+    }, MONITOR_INTERVAL_MS);
   },
 
   stopBackgroundMonitor() {
-    if (this.state.monitorTimer) {
-      timer.stopTimer(this.state.monitorTimer);
+    if (this.state.monitorTimer !== null) {
+      clearInterval(this.state.monitorTimer);
       this.state.monitorTimer = null;
     }
   },
@@ -975,6 +982,7 @@ Page({
     logger.info("Destroying Editor page");
     this.stopAnimLoop();
     this.stopBackgroundMonitor();
+    this.clearWidgetListeners();
     if (this.state.crownActive) {
       try {
         offDigitalCrown();

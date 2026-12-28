@@ -26,8 +26,6 @@ export const RING_STYLE = {
   y: 0,
   w: SCREEN_SIZE,
   h: SCREEN_SIZE,
-  center_x: CENTER_X,
-  center_y: CENTER_Y,
   radius: px(226),
   line_width: px(14),
   start_angle: -90,
@@ -35,18 +33,26 @@ export const RING_STYLE = {
 };
 
 export const TIMER_LAYOUT = {
+  CLOCK_X: px(110),
   CLOCK_Y: px(46),
+  CLOCK_W: px(260),
   CLOCK_H: px(34),
   CLOCK_SIZE: px(24),
 
+  COUNTDOWN_X: px(36),
   COUNTDOWN_BASE_Y: px(152),
+  COUNTDOWN_W: px(408),
   COUNTDOWN_H: px(92),
 
+  ORIGINAL_X: px(90),
   ORIGINAL_Y: px(248),
+  ORIGINAL_W: px(300),
   ORIGINAL_H: px(34),
   ORIGINAL_SIZE: px(26),
 
+  STATUS_X: px(100),
   STATUS_Y: px(284),
+  STATUS_W: px(280),
   STATUS_H: px(28),
   STATUS_SIZE: px(20),
 

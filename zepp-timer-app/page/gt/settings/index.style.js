@@ -16,7 +16,9 @@ export const SETTINGS_COLORS = {
 };
 
 export const SETTINGS_LAYOUT = {
+  TITLE_X: px(60),
   TITLE_Y: px(46),
+  TITLE_W: px(360),
   TITLE_H: px(42),
   TITLE_SIZE: px(28),
   LIST_START_Y: px(106),
@@ -25,6 +27,8 @@ export const SETTINGS_LAYOUT = {
   ROW_H: px(70),
   ROW_RADIUS: px(35),
   ROW_STRIDE: px(84),
+  BORDER_SELECTED_W: px(3),
+  BORDER_IDLE_W: px(1),
   SWATCH_OFFSET_X: px(22),
   SWATCH_RADIUS: px(17),
   LABEL_OFFSET_X: px(76),

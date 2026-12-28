@@ -39,6 +39,18 @@ class TimerManager {
     return Boolean(this.getSession(timerId));
   }
 
+  hasRunningSessions() {
+    const sessions = storage.loadSessions();
+    const ids = Object.keys(sessions);
+    for (let i = 0; i < ids.length; i++) {
+      const s = sessions[ids[i]];
+      if (s && s.state === SESSION_STATE.RUNNING) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   createTimer(input, nowMs = Date.now()) {
     const current = storage.loadTimers(nowMs);
     const res = addTimer(current, input, nowMs);

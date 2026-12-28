@@ -43,6 +43,12 @@ export const GRID_LAYOUT = {
   CARD_RADIUS: px(24),
   ROW_STRIDE: px(132),
   BOTTOM_PADDING: px(120),
+  TEXT_PAD_X: px(8),
+  TEXT_H: px(58),
+  TEXT_OFFSET_Y_WITH_ICONS: px(14),
+  TEXT_OFFSET_Y_CENTER: px(26),
+  BORDER_ACTIVE_W: px(2),
+  BORDER_IDLE_W: px(1),
   ICON_SM: px(20),
   ICON_GAP: px(10),
   ICON_BOTTOM_OFFSET: px(28)
@@ -60,7 +66,9 @@ export const EMPTY_STATE_LAYOUT = {
 };
 
 export const OVERLAY_LAYOUT = {
+  TITLE_X: px(60),
   TITLE_Y: px(84),
+  TITLE_W: px(360),
   TITLE_H: px(48),
   TITLE_SIZE: px(36),
   BTN_X: px(90),
@@ -73,6 +81,7 @@ export const OVERLAY_LAYOUT = {
   ICON_SIZE: px(32),
   ICON_OFFSET_X: px(32),
   LABEL_OFFSET_X: px(76),
+  LABEL_RIGHT_PAD: px(24),
   LABEL_SIZE: px(28)
 };
 

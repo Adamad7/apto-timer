@@ -135,3 +135,10 @@
   { "id": "silver", "name": "Pure Silver",   "hex": 0xE0E0E0 }
 ]
 ```
+
+---
+
+## 7. Development Guidelines & Zepp OS Skills Compliance
+- All contributors and AI agents working on the Zepp OS application **must** follow the platform guidelines, API compatibility rules (`API_LEVEL`), widget specifications, lifecycle patterns, and best practices defined in the workspace Zepp OS skills under `.agents/skills/`:
+  - `zepp-os-fundamentals`, `zepp-os-navigation-lifecycle`, `zepp-os-ui`, `zepp-os-background-scheduling`, `zepp-os-settings-storage`, `zepp-os-device-system`, `zepp-os-sensors`, `zepp-os-app-control`, `zepp-os-best-practices`, `zeus-cli`, and `zepp-qa-audit`.
+- Before implementing or modifying any Zepp OS feature, manifest (`app.json`), widget, service, or lifecycle hook, consult the corresponding skill and its reference documentation to ensure strict compliance with Zepp OS 3.0 (API Level 3).

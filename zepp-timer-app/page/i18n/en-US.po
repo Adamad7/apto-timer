@@ -22,9 +22,6 @@ msgstr "Screen on"
 msgid "opt_ticking"
 msgstr "Ticking"
 
-msgid "opt_off"
-msgstr "Off"
-
 msgid "timer_paused"
 msgstr "Paused"
 

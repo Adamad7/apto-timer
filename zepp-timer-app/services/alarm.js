@@ -25,7 +25,7 @@ export function scheduleTimerAlarm(timerId, delaySec) {
       repeat_type: alarm.REPEAT_ONCE,
       param: JSON.stringify({ timerId, fromAlarm: true })
     });
-    logger.info("Scheduled system alarm", { timerId, safeDelay, alarmId });
+    logger.info(`Scheduled system alarm: timer=${timerId} delay=${safeDelay}s id=${alarmId}`);
     return typeof alarmId === "number" ? alarmId : 0;
   } catch (e) {
     logger.warn("Failed to schedule system alarm:", e);
@@ -44,7 +44,7 @@ export function cancelTimerAlarm(alarmId) {
   }
   try {
     alarm.cancel(alarmId);
-    logger.info("Canceled system alarm", alarmId);
+    logger.info(`Canceled system alarm: id=${alarmId}`);
   } catch (e) {
     logger.warn("Failed to cancel system alarm:", e);
   }

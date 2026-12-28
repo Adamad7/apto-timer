@@ -3,11 +3,12 @@
  * Lifecycle: onInit -> build -> onDestroy.
  */
 import * as hmUI from "@zos/ui";
-import * as timer from "@zos/timer";
 import { push, replace } from "@zos/router";
 import { getScrollTop, setScrollLock, setScrollMode, SCROLL_MODE_FREE } from "@zos/page";
 import { getText } from "@zos/i18n";
 import { log as Logger } from "@zos/utils";
+
+import { SafePage } from "../../../services/safeLifecycle.js";
 
 import { HomeScreenLogic } from "./index.class.js";
 import {
@@ -33,7 +34,7 @@ const logger = Logger.getLogger("apto-home-page");
 const REFRESH_INTERVAL_MS = 150;
 const LONG_PRESS_CLICK_GUARD_MS = 450;
 
-Page({
+SafePage("HomePage", {
   state: {
     logic: null,
     theme: null,
@@ -258,7 +259,7 @@ Page({
         w: GRID_LAYOUT.CARD_W,
         h: GRID_LAYOUT.CARD_H,
         radius: GRID_LAYOUT.CARD_RADIUS,
-        line_width: card.isActive ? 2 : 1,
+        line_width: card.isActive ? GRID_LAYOUT.BORDER_ACTIVE_W : GRID_LAYOUT.BORDER_IDLE_W,
         color: borderColor
       });
       if (typeof borderRect.setEnable === "function") {
@@ -267,12 +268,14 @@ Page({
 
       // Duration / Live countdown text
       const hasIcons = card.keepScreenOn || card.hasTicking;
-      const textY = hasIcons ? cardY + 14 : cardY + 26;
+      const textY = hasIcons
+        ? cardY + GRID_LAYOUT.TEXT_OFFSET_Y_WITH_ICONS
+        : cardY + GRID_LAYOUT.TEXT_OFFSET_Y_CENTER;
       const timeText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: cardX + 8,
+        x: cardX + GRID_LAYOUT.TEXT_PAD_X,
         y: textY,
-        w: GRID_LAYOUT.CARD_W - 16,
-        h: 58,
+        w: GRID_LAYOUT.CARD_W - GRID_LAYOUT.TEXT_PAD_X * 2,
+        h: GRID_LAYOUT.TEXT_H,
         text: card.displayTime,
         color: card.isOverdue ? HOME_COLORS.OVERDUE_ACCENT : HOME_COLORS.TEXT_PRIMARY,
         text_size: getCardTextSize(card.displayTime),
@@ -312,6 +315,7 @@ Page({
         progressFill,
         borderRect,
         timeText,
+        progressColor,
         lastText: card.displayTime,
         lastFillX: rect.x,
         lastFillW: rect.w,
@@ -394,9 +398,9 @@ Page({
 
     // Selected timer duration header
     const title = hmUI.createWidget(hmUI.widget.TEXT, {
-      x: 60,
+      x: OVERLAY_LAYOUT.TITLE_X,
       y: offsetY + OVERLAY_LAYOUT.TITLE_Y,
-      w: SCREEN_SIZE - 120,
+      w: OVERLAY_LAYOUT.TITLE_W,
       h: OVERLAY_LAYOUT.TITLE_H,
       text: target.formattedDuration,
       color: HOME_COLORS.TEXT_PRIMARY,
@@ -440,7 +444,7 @@ Page({
     const deleteLabel = hmUI.createWidget(hmUI.widget.TEXT, {
       x: OVERLAY_LAYOUT.BTN_X + OVERLAY_LAYOUT.LABEL_OFFSET_X,
       y: offsetY + OVERLAY_LAYOUT.DELETE_Y,
-      w: OVERLAY_LAYOUT.BTN_W - OVERLAY_LAYOUT.LABEL_OFFSET_X - 24,
+      w: OVERLAY_LAYOUT.BTN_W - OVERLAY_LAYOUT.LABEL_OFFSET_X - OVERLAY_LAYOUT.LABEL_RIGHT_PAD,
       h: OVERLAY_LAYOUT.BTN_H,
       text: getText("overlay_delete"),
       color: HOME_COLORS.TEXT_PRIMARY,
@@ -488,7 +492,7 @@ Page({
     const editLabel = hmUI.createWidget(hmUI.widget.TEXT, {
       x: OVERLAY_LAYOUT.BTN_X + OVERLAY_LAYOUT.LABEL_OFFSET_X,
       y: offsetY + OVERLAY_LAYOUT.EDIT_Y,
-      w: OVERLAY_LAYOUT.BTN_W - OVERLAY_LAYOUT.LABEL_OFFSET_X - 24,
+      w: OVERLAY_LAYOUT.BTN_W - OVERLAY_LAYOUT.LABEL_OFFSET_X - OVERLAY_LAYOUT.LABEL_RIGHT_PAD,
       h: OVERLAY_LAYOUT.BTN_H,
       text: getText("overlay_edit"),
       color: HOME_COLORS.TEXT_PRIMARY,
@@ -504,6 +508,7 @@ Page({
 
   hideActionOverlay() {
     this.state.logic.closeOverlay();
+    const hadOverlay = this.state.overlayWidgets.length > 0;
     for (let i = 0; i < this.state.overlayWidgets.length; i++) {
       try {
         hmUI.deleteWidget(this.state.overlayWidgets[i]);
@@ -512,6 +517,14 @@ Page({
       }
     }
     this.state.overlayWidgets = [];
+
+    if (hadOverlay && typeof hmUI.redraw === "function") {
+      try {
+        hmUI.redraw();
+      } catch {
+        // ignore
+      }
+    }
 
     if (this.state.scrollLocked) {
       try {
@@ -525,14 +538,9 @@ Page({
 
   startRefreshLoop() {
     this.stopRefreshLoop();
-    this.state.refreshTimer = timer.createTimer(
-      REFRESH_INTERVAL_MS,
-      REFRESH_INTERVAL_MS,
-      () => {
-        this.handleRefreshTick();
-      },
-      {}
-    );
+    this.state.refreshTimer = setInterval(() => {
+      this.handleRefreshTick();
+    }, REFRESH_INTERVAL_MS);
   },
 
   handleRefreshTick() {
@@ -574,11 +582,19 @@ Page({
           refs.progressFill.setProperty(hmUI.prop.VISIBLE, true);
           refs.progressFill.setProperty(hmUI.prop.MORE, {
             x: refs.cardX,
+            y: refs.cardY,
             w: GRID_LAYOUT.CARD_W,
+            h: GRID_LAYOUT.CARD_H,
             radius: GRID_LAYOUT.CARD_RADIUS,
             color: HOME_COLORS.OVERDUE_FILL
           });
           refs.borderRect.setProperty(hmUI.prop.MORE, {
+            x: refs.cardX,
+            y: refs.cardY,
+            w: GRID_LAYOUT.CARD_W,
+            h: GRID_LAYOUT.CARD_H,
+            radius: GRID_LAYOUT.CARD_RADIUS,
+            line_width: GRID_LAYOUT.BORDER_ACTIVE_W,
             color: HOME_COLORS.OVERDUE_ACCENT
           });
         }
@@ -598,8 +614,11 @@ Page({
             refs.progressFill.setProperty(hmUI.prop.VISIBLE, true);
             refs.progressFill.setProperty(hmUI.prop.MORE, {
               x: rect.x,
+              y: refs.cardY,
               w: rect.w,
-              radius: rect.radius
+              h: GRID_LAYOUT.CARD_H,
+              radius: rect.radius,
+              color: refs.progressColor
             });
           }
         }
@@ -608,8 +627,8 @@ Page({
   },
 
   stopRefreshLoop() {
-    if (this.state.refreshTimer) {
-      timer.stopTimer(this.state.refreshTimer);
+    if (this.state.refreshTimer !== null) {
+      clearInterval(this.state.refreshTimer);
       this.state.refreshTimer = null;
     }
   },

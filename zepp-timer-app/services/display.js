@@ -1,6 +1,6 @@
 /**
- * Display keep-screen-on adapter (@zos/display).
- * Used ONLY while viewing an active timer with keepScreenOn === true.
+ * Display keep-screen-on & wake-up relaunch adapter (@zos/display).
+ * Keep-screen-on is used ONLY while viewing an active timer with keepScreenOn === true.
  */
 import {
   setPageBrightTime,
@@ -8,7 +8,8 @@ import {
   pauseDropWristScreenOff,
   resetDropWristScreenOff,
   pausePalmScreenOff,
-  resetPalmScreenOff
+  resetPalmScreenOff,
+  setWakeUpRelaunch
 } from "@zos/display";
 import { log as Logger } from "@zos/utils";
 
@@ -48,5 +49,13 @@ export function disableKeepScreenOn() {
     resetPalmScreenOff();
   } catch (e) {
     logger.warn("resetPalmScreenOff error:", e);
+  }
+}
+
+export function setTimerWakeUpRelaunch(relaunch) {
+  try {
+    setWakeUpRelaunch({ relaunch: Boolean(relaunch) });
+  } catch (e) {
+    logger.warn("setWakeUpRelaunch error:", e);
   }
 }

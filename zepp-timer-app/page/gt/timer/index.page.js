@@ -11,11 +11,12 @@
  *  - Background continuity when leaving without canceling
  */
 import * as hmUI from "@zos/ui";
-import * as timer from "@zos/timer";
 import { back, replace } from "@zos/router";
 import { setScrollLock } from "@zos/page";
 import { getText } from "@zos/i18n";
 import { log as Logger } from "@zos/utils";
+
+import { SafePage } from "../../../services/safeLifecycle.js";
 
 import { ActiveTimerLogic } from "./index.class.js";
 import {
@@ -29,7 +30,11 @@ import {
 import { storage } from "../../../services/storage.js";
 import { timerManager } from "../../../services/timerManager.js";
 import { haptic } from "../../../services/haptic.js";
-import { enableKeepScreenOn, disableKeepScreenOn } from "../../../services/display.js";
+import {
+  enableKeepScreenOn,
+  disableKeepScreenOn,
+  setTimerWakeUpRelaunch
+} from "../../../services/display.js";
 import { clockService } from "../../../services/clock.js";
 import { parseRouteParams, consumeAppAlarmParam } from "../../../services/appState.js";
 import { isLightColor, dimColor, blendColors } from "../../../utils/themes.js";
@@ -40,7 +45,7 @@ const FRAME_INTERVAL_MS = 33; // ~30 FPS smooth arc & digit animation
 const CLOCK_CHECK_INTERVAL_MS = 1000;
 const BG_CHECK_INTERVAL_MS = 500;
 
-Page({
+SafePage("TimerPage", {
   state: {
     params: {},
     timerId: null,
@@ -138,6 +143,9 @@ Page({
     if (this.state.logic.keepScreenOn) {
       enableKeepScreenOn();
       this.state.keepScreenActive = true;
+    } else {
+      // Allow normal screen timeout, but return to this active timer when waking watch
+      setTimerWakeUpRelaunch(true);
     }
 
     const initialSnapshot = this.state.logic.evaluate(nowMs);
@@ -186,9 +194,9 @@ Page({
     this.state.lastClockStr = clockStr;
     this.state.lastClockCheckMs = Date.now();
     this.state.clockText = hmUI.createWidget(hmUI.widget.TEXT, {
-      x: 110,
+      x: TIMER_LAYOUT.CLOCK_X,
       y: TIMER_LAYOUT.CLOCK_Y,
-      w: SCREEN_SIZE - 220,
+      w: TIMER_LAYOUT.CLOCK_W,
       h: TIMER_LAYOUT.CLOCK_H,
       text: clockStr,
       color: TIMER_COLORS.TEXT_CLOCK,
@@ -202,9 +210,9 @@ Page({
     this.state.lastCountdownY = TIMER_LAYOUT.COUNTDOWN_BASE_Y;
     this.state.lastCountdownColor = initColor;
     this.state.countdownText = hmUI.createWidget(hmUI.widget.TEXT, {
-      x: 36,
+      x: TIMER_LAYOUT.COUNTDOWN_X,
       y: TIMER_LAYOUT.COUNTDOWN_BASE_Y,
-      w: SCREEN_SIZE - 72,
+      w: TIMER_LAYOUT.COUNTDOWN_W,
       h: TIMER_LAYOUT.COUNTDOWN_H,
       text: snapshot.formattedTime,
       color: initColor,
@@ -214,9 +222,9 @@ Page({
 
     // Small text below countdown showing original duration (no leading zeros)
     this.state.originalText = hmUI.createWidget(hmUI.widget.TEXT, {
-      x: 90,
+      x: TIMER_LAYOUT.ORIGINAL_X,
       y: TIMER_LAYOUT.ORIGINAL_Y,
-      w: SCREEN_SIZE - 180,
+      w: TIMER_LAYOUT.ORIGINAL_W,
       h: TIMER_LAYOUT.ORIGINAL_H,
       text: snapshot.originalDurationText,
       color: TIMER_COLORS.TEXT_ORIGINAL,
@@ -226,9 +234,9 @@ Page({
 
     // Subtle status label (Paused / Time's up / blank when counting normally)
     this.state.statusText = hmUI.createWidget(hmUI.widget.TEXT, {
-      x: 100,
+      x: TIMER_LAYOUT.STATUS_X,
       y: TIMER_LAYOUT.STATUS_Y,
-      w: SCREEN_SIZE - 200,
+      w: TIMER_LAYOUT.STATUS_W,
       h: TIMER_LAYOUT.STATUS_H,
       text: this.getStatusLabel(snapshot),
       color: snapshot.isOverdue ? TIMER_COLORS.OVERDUE_RED : accentHex,
@@ -300,6 +308,7 @@ Page({
   handleCancel() {
     if (this.state.navigating) return;
     this.state.navigating = true;
+    setTimerWakeUpRelaunch(false);
     haptic.stop();
     haptic.tap();
     this.stopFrameLoop();
@@ -321,7 +330,11 @@ Page({
     if (updatedSession) {
       this.state.logic.syncSession(updatedSession, nowMs);
       const snapshot = this.state.logic.evaluate(nowMs);
+      const iconOffsetX = Math.floor((TIMER_LAYOUT.BTN_W - TIMER_LAYOUT.BTN_ICON_SIZE) / 2);
+      const iconOffsetY = Math.floor((TIMER_LAYOUT.BTN_H - TIMER_LAYOUT.BTN_ICON_SIZE) / 2);
       this.state.toggleIcon.setProperty(hmUI.prop.MORE, {
+        x: TIMER_LAYOUT.TOGGLE_X + iconOffsetX,
+        y: TIMER_LAYOUT.BTN_Y + iconOffsetY,
         src: this.getToggleIconSrc(snapshot.isRunning)
       });
       this.state.statusText.setProperty(hmUI.prop.MORE, {
@@ -333,14 +346,9 @@ Page({
 
   startFrameLoop() {
     this.stopFrameLoop();
-    this.state.frameTimer = timer.createTimer(
-      FRAME_INTERVAL_MS,
-      FRAME_INTERVAL_MS,
-      () => {
-        this.handleFrameTick();
-      },
-      {}
-    );
+    this.state.frameTimer = setInterval(() => {
+      this.handleFrameTick();
+    }, FRAME_INTERVAL_MS);
   },
 
   handleFrameTick() {
@@ -455,8 +463,8 @@ Page({
   },
 
   stopFrameLoop() {
-    if (this.state.frameTimer) {
-      timer.stopTimer(this.state.frameTimer);
+    if (this.state.frameTimer !== null) {
+      clearInterval(this.state.frameTimer);
       this.state.frameTimer = null;
     }
   },
@@ -465,6 +473,7 @@ Page({
     logger.info("Destroying Active Timer page (timer continues in background if not canceled)");
     this.stopFrameLoop();
     haptic.stop();
+    setTimerWakeUpRelaunch(false);
     if (this.state.keepScreenActive) {
       disableKeepScreenOn();
       this.state.keepScreenActive = false;

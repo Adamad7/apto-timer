@@ -104,6 +104,8 @@ export const EDITOR_LAYOUT = {
   STRIP_W: px(218),
   STRIP_H: px(56),
   STRIP_RADIUS: px(28),
+  STRIP_EDGE_PAD: px(2),
+  STRIP_DRAG_THRESHOLD: px(6),
   STRIP_HIT_Y: px(332),
   STRIP_HIT_H: px(66),
   STRIP_CENTER_X: px(305),

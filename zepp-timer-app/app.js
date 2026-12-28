@@ -1,20 +1,21 @@
 import { log as Logger } from "@zos/utils";
+import { SafeApp } from "./services/safeLifecycle.js";
 
 const logger = Logger.getLogger("apto-app");
 
-App({
+SafeApp({
   globalData: {
     alarmParam: null
   },
 
   onCreate(options) {
-    logger.info("Apto-Timer app onCreate", options);
+    logger.info("Apto-Timer app onCreate");
     if (options) {
       this.globalData.alarmParam = options;
     }
   },
 
-  onDestroy(options) {
-    logger.info("Apto-Timer app onDestroy", options);
+  onDestroy() {
+    logger.info("Apto-Timer app onDestroy");
   }
 });

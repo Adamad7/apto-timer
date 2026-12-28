@@ -22,9 +22,6 @@ msgstr "Ekran wł."
 msgid "opt_ticking"
 msgstr "Tykanie"
 
-msgid "opt_off"
-msgstr "Wył."
-
 msgid "timer_paused"
 msgstr "Wstrzymany"
 

@@ -11,7 +11,6 @@
 - **Lokalizacja:** Angielski (`en-US.po`, domyślny) oraz Polski (`pl-PL.po`) przez `@zos/i18n`.
 - **Format zegara systemowego:** Dynamicznie odczytywany z ustawień zegarka (12h / 24h) za pomocą `@zos/settings` oraz `@zos/sensor` (`Time`).
 - **Uprawnienia (`app.json`):**
-  - `data:os.device.info`
   - `device:os.local_storage` (trwałe przechowywanie timerów, aktywnych sesji i motywu)
   - `device:os.alarm` (budzenie aplikacji i otwieranie ekranu zakończonego timera również w tle / po zamknięciu aplikacji)
 
@@ -23,13 +22,15 @@
    Moduły w `zepp-timer-app/utils/` oraz klasy logiczne `zepp-timer-app/page/**/*.class.js` **nigdy** nie importują `@zos/*`, `@zeppos/*`, DOM ani API sprzętowych. Muszą uruchamiać się i być w 100% testowalne bezpośrednio w Node.js bez mocków SDK.
 2. **Wzorzec Trójpodziału Ekranu (Screen Triad Pattern):**
    Każdy ekran w `page/gt/<ekran>/` składa się z trzech rozdzielonych plików:
-   - `index.page.js` — kontroler cyklu życia Zepp OS (`onInit`, `build`, `onDestroy`), tworzenie i mutowanie widżetów (`setProperty`), obsługa zdarzeń dotykowych / koronki oraz cyklu życia `@zos/timer`.
+   - `index.page.js` — kontroler cyklu życia Zepp OS (`SafePage`: `onInit`, `build`, `onDestroy` z przechwytywaniem i logowaniem stosu błędów), tworzenie i mutowanie widżetów (`setProperty`), obsługa zdarzeń dotykowych / koronki oraz timerów pętli UI.
    - `index.class.js` — czysta maszyna stanów ekranu, logika interakcji, walidacja i obliczenia projekcji widoku.
    - `index.style.js` — stałe geometryczne dla ekranu 480×480 px (`px()`), palety powierzchni i konfiguracje widżetów.
 3. **Bezpieczeństwo Runtime Embedded:**
-   - Wyłącznie `@zos/timer` (`createTimer` / `stopTimer`) — zakaz `setInterval` / `setTimeout`.
-   - Mutacja widżetów przez `widget.setProperty(hmUI.prop.MORE, { ... })` zamiast niszczenia i ponownego tworzenia w pętli odświeżania (~30 FPS / 33 ms).
-   - Bezwzględne zwalnianie wszystkich timerów, wibracji, listenerów koronki i blokady wygaszania ekranu w `onDestroy()`.
+   - Standardowe timery JS (`setInterval`/`clearInterval`) na aktywnych ekranach (zgodnie ze specyfikacją Zepp OS 2.0/3.0 — dawny `createTimer` z Zepp OS 1.0 jest przestarzały, a `@zos/timer` `createSysTimer` wymaga API 4.0 i `app-service`); wybudzanie w tle i po zamknięciu aplikacji zapewnia `@zos/alarm`.
+   - Mutacja widżetów przez `widget.setProperty(hmUI.prop.MORE, { ... })` (z pełnymi współrzędnymi na `FILL_RECT`/`STROKE_RECT` oraz przełączaniem `prop.VISIBLE` zamiast nieobsługiwanych pól `BUTTON`) zamiast niszczenia i ponownego tworzenia w pętli odświeżania (~30 FPS / 33 ms).
+   - Po `hmUI.deleteWidget()` wywoływane jest `hmUI.redraw()` w celu uniknięcia artefaktów odświeżania.
+   - Bezwzględne zwalnianie wszystkich timerów (`clearInterval`), wibracji, listenerów widżetów (`removeEventListener`), koronki (`offDigitalCrown`), blokady wygaszania ekranu oraz `setWakeUpRelaunch(false)` w `onDestroy()`.
+   - Przechwytywanie błędów cyklu życia (`SafeApp` / `SafePage` w `services/safeLifecycle.js`) logujące stack trace linia po linii.
    - Brak pełnoekranowych przezroczystych nakładek blokujących (`alpha: 0`); zdarzenia są przypinane do widocznych widżetów (`BUTTON` z `click_func`/`longpress_func` lub wyznaczonych stref z `setEnable(false)` na warstwach dekoracyjnych).
 
 ---
@@ -45,19 +46,20 @@ apto-timer/
     ├── app.json                     # Manifest Zepp OS 3.0 (strony, uprawnienia, i18n)
     ├── app.js                       # Punkt wejścia aplikacji i obsługa wybudzenia z alarmu
     ├── assets/
-    │   ├── gt.r/                    # Ikony aplikacji i zasoby PNG (okrągły 480×480)
-    │   └── gt.s/                    # Kopia kompatybilnościowa zasobów dla profilu s
+    │   └── gt.r/                    # Ikony aplikacji i zasoby PNG (okrągły 480×480, profil st: "r")
     ├── utils/                       # Czysta logika domenowa (Pure JS, 0 importów @zos/*)
     │   ├── themes.js                # 10 predefiniowanych motywów AMOLED + kolor kontrastowy
     │   ├── format.js                # Formatowanie czasu (bez zbędnych zer, ujemne, 12h/24h)
     │   ├── timerEngine.js           # Postęp [0..1], kąty łuku (-90°..270°), pasek kart, animacja cyfr
     │   └── timerStore.js            # Schemat timera, presety, limit 20, sortowanie, aktywne sesje, serializacja
     ├── services/                    # Adaptery platformowe Zepp OS 3.0 (@zos/*)
+    │   ├── safeLifecycle.js         # Wrappery SafeApp/SafePage (przechwytywanie błędów cyklu życia)
+    │   ├── appState.js              # Parsowanie parametrów nawigacji i wybudzeń z alarmu
     │   ├── storage.js               # Warstwa LocalStorage (timery, aktywne sesje, motyw)
     │   ├── alarm.js                 # Harmonogramowanie i anulowanie alarmów @zos/alarm
     │   ├── timerManager.js          # Orkiestracja cyklu życia wielu niezależnych timerów w tle
     │   ├── haptic.js                # Wibracje: tap, delikatne tykanie, sekwencja 3 wibracji końca
-    │   ├── display.js               # Zarządzanie utrzymaniem ekranu (keepScreenOn) przez @zos/display
+    │   ├── display.js               # Zarządzanie utrzymaniem ekranu i wakeUpRelaunch (@zos/display)
     │   └── clock.js                 # Odczyt aktualnej godziny i formatu 12h/24h (@zos/sensor + @zos/settings)
     ├── page/
     │   ├── i18n/
@@ -226,17 +228,17 @@ app.js (onCreate — opcjonalny parametr wybudzenia z @zos/alarm)
      - kontrolowane przeciąganie pionowe (`TOUCH_DRAG_STEP_Y_PX = 52 px`, ograniczenie skoku na zdarzenie),
      - akumulator obrotu koronki cyfrowej (`onDigitalCrown`, próg `22°` + cooldown `60 ms` i reset po zmianie kierunku / bezczynności) gwarantujący 1 krok na 1 jednostkę obrotu,
      - bardzo lekkie, dławione wibracje (`haptic.scrollTick()`, cooldown `75 ms`, preferowane `SPULSE_CROWN` / `VIBRATOR_SCENE_SHORT_LIGHT`) bez opóźnień i kolejkowania.
-   - **Pod wskaźnikami czasu:** powiększona karta **Tykanie (`tickIntervalSec`)** łącząca przełącznik ON/OFF (animowany `FILL_RECT`) z dedykowaną poziomą karuzelą interwałów (`1`, `5`, `10`, `15`, `30`, `60` s) animowaną w 30 FPS (`@zos/timer`, 33 ms) z płynnym śledzeniem palca, wygaszaniem krawędzi i sprężystym docelowym wyrównaniem.
-   - **Dół ekranu (wypełniające całą dolną przestrzeń):** powiększone, symetryczne przyciski tylko z ikonami — **Anuluj** (`X`) i **OK** (ptaszek — wyłączony dla `0:00:00`).
+   - **Pod wskaźnikami czasu:** powiększona karta **Tykanie (`tickIntervalSec`)** łącząca przełącznik ON/OFF (animowany `FILL_RECT`) z dedykowaną poziomą karuzelą interwałów (`1`, `5`, `10`, `15`, `30`, `60` s) animowaną w 30 FPS (`setInterval`, 33 ms) z płynnym śledzeniem palca, wygaszaniem krawędzi i sprężystym docelowym wyrównaniem.
+   - **Dół ekranu (wypełniające całą dolną przestrzeń):** powiększone, symetryczne przyciski tylko z ikonami — **Anuluj** (`X`) i **OK** (ptaszek — wyłączony dla `0:00:00` przez przełączanie `prop.VISIBLE` wariantów `okBtnEnabled`/`okBtnDisabled`).
 
 3. **Ekran Aktywnego Timera (`page/gt/timer/`):**
-   - Zewnętrzny pełny łuk `ARC` (`480×480`, środek `(240, 240)`, promień `226`, szerokość `14`) w kolorze motywu, płynnie kurczący się od `270°` do `-90°` w cyklu `33 ms` (~30 FPS).
+   - Zewnętrzny pełny łuk `ARC` (`480×480`, `x: 0, y: 0`, promień `226`, szerokość `14`) w kolorze motywu, płynnie kurczący się od `270°` do `-90°` w cyklu `33 ms` (~30 FPS).
    - Góra tarczy: wskaźnik aktualnej godziny systemowej (12h/24h).
    - Środek: duży licznik czasu z płynną animacją zmiany cyfry (interpolacja przesunięcia pionowego i podbicia koloru w pętli `33 ms`, bez alokacji nowych widżetów) oraz mniejszy podpis z pierwotną długością timera bez wiodących zer (np. `0:30`, `5:00`, `3:00:00`).
    - Dół tarczy: dwa przyciski obok siebie — **Anuluj** (zatrzymuje, resetuje i wraca do listy) oraz **Pauza / Wznów** (zmienia stan i ikonę bez utraty czasu).
-   - **Keep screen on:** aktywne wyłącznie na tym ekranie i tylko dla timera z `keepScreenOn === true`; przywracane w `onDestroy()`.
+   - **Keep screen on i wybudzanie:** `keepScreenOn` aktywne wyłącznie na tym ekranie i tylko dla timera z `keepScreenOn === true` (przywracane w `onDestroy()`); dla timerów bez `keepScreenOn` włączane jest `setWakeUpRelaunch({ relaunch: true })`, aby po zgaśnięciu ekranu ponowne wybudzenie zegarka wracało na aktywny licznik (resetowane przy anulowaniu / w `onDestroy()`).
    - **Tykanie:** aktywne wyłącznie na tym ekranie podczas trwającego odliczania dodatniego (`remainingMs > 0`); wywołuje lekki impuls co `tickIntervalSec` sekund.
-   - **Zakończenie odliczania:** sekwencja **3 wyraźnych wibracji** realizowana przez `services/haptic.js` (`@zos/timer`) i kontynuacja liczenia w wartościach ujemnych (`-0:01`, `-0:05`...) do naciśnięcia **Anuluj**.
+   - **Zakończenie odliczania:** sekwencja **3 wyraźnych pojedynczych wibracji** (`VIBRATOR_SCENE_DURATION` co 850 ms) realizowana przez `services/haptic.js` i kontynuacja liczenia w wartościach ujemnych (`-0:01`, `-0:05`...) do naciśnięcia **Anuluj**.
 
 4. **Ekran Ustawień (`page/gt/settings/`):**
    - Czysto czarne tło AMOLED (`0x000000`).
@@ -254,4 +256,4 @@ app.js (onCreate — opcjonalny parametr wybudzenia z @zos/alarm)
   - wielozadaniowe sesje czasowe (start, pauza, wznowienie, anulowanie, odtworzenie po zamknięciu, wykrywanie zakończenia i przejścia w czas ujemny),
   - zapętlone przewijanie kolumn `HH/MM/SS` i poziomy wybór interwałów tykania,
   - wyzwalanie tykania wyłącznie na ekranie timera i w zakresie dodatnim.
-- **Audyt jakości (`zepp-qa-audit`) oraz budowanie pakietu (`zeus build`):** kontrola czystości importów, czyszczenia zasobów w `onDestroy()` oraz poprawnej kompilacji paczki Zepp OS 3.0.
+- **Audyt jakości (`zepp-qa-audit`), zgodność ze skillami Zepp OS oraz budowanie pakietu (`zeus build`):** wszystkie zmiany w kodzie i konfiguracji muszą przestrzegać wytycznych ze skilli Zepp OS w `.agents/skills/` (`zepp-os-*`, `zepp-qa-audit`, `zeus-cli`), w tym kontroli czystości importów, czyszczenia zasobów w `onDestroy()` oraz poprawnej kompilacji paczki Zepp OS 3.0.

@@ -1,21 +1,19 @@
 /**
- * Haptic feedback service backed by @zos/sensor (Vibrator) and @zos/timer.
+ * Haptic feedback service backed by @zos/sensor (Vibrator) and JS timers.
  * Implements throttled ultra-light scroll ticks, crisp taps, interval ticking,
  * and the 3-vibration completion sequence.
  */
 import {
   Vibrator,
   VIBRATOR_SCENE_SHORT_LIGHT,
-  VIBRATOR_SCENE_DURATION,
-  VIBRATOR_SCENE_STRONG_REMINDER
+  VIBRATOR_SCENE_DURATION
 } from "@zos/sensor";
-import * as timer from "@zos/timer";
 import { log as Logger } from "@zos/utils";
 
 const logger = Logger.getLogger("apto-haptic");
 
 const FINISH_PULSE_COUNT = 3;
-const FINISH_PULSE_INTERVAL_MS = 700;
+const FINISH_PULSE_INTERVAL_MS = 850;
 const SCROLL_HAPTIC_COOLDOWN_MS = 75;
 const TAP_HAPTIC_COOLDOWN_MS = 45;
 
@@ -95,7 +93,7 @@ class HapticService {
 
     try {
       if (this.scrollPulseAction) {
-        this.vibrator.start(this.scrollPulseAction, 0);
+        this.vibrator.start(this.scrollPulseAction);
       } else {
         this.vibrator.start(this.lightModeOpt);
       }
@@ -123,7 +121,7 @@ class HapticService {
     if (!this.vibrator) return;
     try {
       if (this.scrollPulseAction) {
-        this.vibrator.start(this.scrollPulseAction, 0);
+        this.vibrator.start(this.scrollPulseAction);
       } else {
         this.vibrator.start(this.lightModeOpt);
       }
@@ -133,15 +131,12 @@ class HapticService {
   }
 
   /**
-   * Triggers 3 distinct vibrations in sequence when a timer completes (per SPEC.md).
-   * Uses @zos/timer (never setTimeout/setInterval) and cleans up safely on stop().
+   * Triggers 3 distinct single vibrations in sequence when a timer completes (per SPEC.md).
+   * Uses VIBRATOR_SCENE_DURATION (600ms strong pulse) spaced 850ms apart and cleans up on stop().
    */
   finishSequence() {
     this.stopSequenceTimer();
-    const finishMode =
-      VIBRATOR_SCENE_STRONG_REMINDER !== undefined
-        ? VIBRATOR_SCENE_STRONG_REMINDER
-        : VIBRATOR_SCENE_DURATION;
+    const finishMode = VIBRATOR_SCENE_DURATION;
 
     this.remainingPulses = FINISH_PULSE_COUNT - 1;
     this.vibrateWithMode(finishMode, true);
@@ -150,30 +145,25 @@ class HapticService {
       return;
     }
 
-    this.sequenceTimer = timer.createTimer(
-      FINISH_PULSE_INTERVAL_MS,
-      FINISH_PULSE_INTERVAL_MS,
-      () => {
-        if (this.remainingPulses <= 0) {
-          this.stopSequenceTimer();
-          return;
-        }
-        this.remainingPulses -= 1;
-        this.vibrateWithMode(finishMode, true);
-        if (this.remainingPulses <= 0) {
-          this.stopSequenceTimer();
-        }
-      },
-      {}
-    );
+    this.sequenceTimer = setInterval(() => {
+      if (this.remainingPulses <= 0) {
+        this.stopSequenceTimer();
+        return;
+      }
+      this.remainingPulses -= 1;
+      this.vibrateWithMode(finishMode, true);
+      if (this.remainingPulses <= 0) {
+        this.stopSequenceTimer();
+      }
+    }, FINISH_PULSE_INTERVAL_MS);
   }
 
   stopSequenceTimer() {
-    if (this.sequenceTimer) {
+    if (this.sequenceTimer !== null) {
       try {
-        timer.stopTimer(this.sequenceTimer);
+        clearInterval(this.sequenceTimer);
       } catch (e) {
-        logger.warn("Haptic sequence stopTimer error:", e);
+        logger.warn("Haptic sequence clearInterval error:", e);
       }
       this.sequenceTimer = null;
     }

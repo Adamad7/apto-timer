@@ -2,11 +2,12 @@
  * Settings Screen controller — allows selecting one of the 10 AMOLED theme colors.
  */
 import * as hmUI from "@zos/ui";
-import * as timer from "@zos/timer";
 import { push } from "@zos/router";
 import { setScrollMode, SCROLL_MODE_FREE } from "@zos/page";
 import { getText } from "@zos/i18n";
 import { log as Logger } from "@zos/utils";
+
+import { SafePage } from "../../../services/safeLifecycle.js";
 
 import { SettingsScreenLogic } from "./index.class.js";
 import {
@@ -23,7 +24,7 @@ import { haptic } from "../../../services/haptic.js";
 const logger = Logger.getLogger("apto-settings-page");
 const MONITOR_INTERVAL_MS = 500;
 
-Page({
+SafePage("SettingsPage", {
   state: {
     logic: null,
     rowRefs: {},
@@ -61,9 +62,9 @@ Page({
 
     // Header title
     this.state.titleWidget = hmUI.createWidget(hmUI.widget.TEXT, {
-      x: 60,
+      x: SETTINGS_LAYOUT.TITLE_X,
       y: SETTINGS_LAYOUT.TITLE_Y,
-      w: SCREEN_SIZE - 120,
+      w: SETTINGS_LAYOUT.TITLE_W,
       h: SETTINGS_LAYOUT.TITLE_H,
       text: getText("settings_title"),
       color: activeTheme.hex,
@@ -95,7 +96,7 @@ Page({
         w: SETTINGS_LAYOUT.ROW_W,
         h: SETTINGS_LAYOUT.ROW_H,
         radius: SETTINGS_LAYOUT.ROW_RADIUS,
-        line_width: row.selected ? 3 : 1,
+        line_width: row.selected ? SETTINGS_LAYOUT.BORDER_SELECTED_W : SETTINGS_LAYOUT.BORDER_IDLE_W,
         color: row.selected ? row.hex : SETTINGS_COLORS.ROW_BORDER_IDLE
       });
       if (typeof border.setEnable === "function") border.setEnable(false);
@@ -131,13 +132,16 @@ Page({
 
       this.state.rowRefs[row.id] = {
         hex: row.hex,
+        rowY,
         border,
         checkIcon
       };
     }
 
-    // Monitor background timers so any completion brings user straight to that timer
-    this.startBackgroundMonitor();
+    // Monitor background timers ONLY when a timer is actively running
+    if (timerManager.hasRunningSessions()) {
+      this.startBackgroundMonitor();
+    }
   },
 
   handleSelectTheme(themeId) {
@@ -155,7 +159,12 @@ Page({
       const ref = this.state.rowRefs[id];
       const isSelected = id === chosen.id;
       ref.border.setProperty(hmUI.prop.MORE, {
-        line_width: isSelected ? 3 : 1,
+        x: SETTINGS_LAYOUT.ROW_X,
+        y: ref.rowY,
+        w: SETTINGS_LAYOUT.ROW_W,
+        h: SETTINGS_LAYOUT.ROW_H,
+        radius: SETTINGS_LAYOUT.ROW_RADIUS,
+        line_width: isSelected ? SETTINGS_LAYOUT.BORDER_SELECTED_W : SETTINGS_LAYOUT.BORDER_IDLE_W,
         color: isSelected ? ref.hex : SETTINGS_COLORS.ROW_BORDER_IDLE
       });
       ref.checkIcon.setProperty(hmUI.prop.VISIBLE, isSelected);
@@ -164,28 +173,23 @@ Page({
 
   startBackgroundMonitor() {
     this.stopBackgroundMonitor();
-    this.state.monitorTimer = timer.createTimer(
-      MONITOR_INTERVAL_MS,
-      MONITOR_INTERVAL_MS,
-      () => {
-        if (this.state.navigating) return;
-        const finishedId = timerManager.findAndClaimFinishedTimer(Date.now());
-        if (finishedId) {
-          this.state.navigating = true;
-          this.stopBackgroundMonitor();
-          push({
-            url: "page/gt/timer/index.page",
-            params: JSON.stringify({ timerId: finishedId, triggerFinishAlert: true })
-          });
-        }
-      },
-      {}
-    );
+    this.state.monitorTimer = setInterval(() => {
+      if (this.state.navigating) return;
+      const finishedId = timerManager.findAndClaimFinishedTimer(Date.now());
+      if (finishedId) {
+        this.state.navigating = true;
+        this.stopBackgroundMonitor();
+        push({
+          url: "page/gt/timer/index.page",
+          params: JSON.stringify({ timerId: finishedId, triggerFinishAlert: true })
+        });
+      }
+    }, MONITOR_INTERVAL_MS);
   },
 
   stopBackgroundMonitor() {
-    if (this.state.monitorTimer) {
-      timer.stopTimer(this.state.monitorTimer);
+    if (this.state.monitorTimer !== null) {
+      clearInterval(this.state.monitorTimer);
       this.state.monitorTimer = null;
     }
   },

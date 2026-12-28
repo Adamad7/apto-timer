@@ -1,7 +1,7 @@
 /**
  * System clock & time format adapter (@zos/sensor Time + @zos/settings).
  */
-import { Time } from "@zos/sensor";
+import { Time, TIME_HOUR_FORMAT_12 } from "@zos/sensor";
 import { getTimeFormat, TIME_FORMAT_12 } from "@zos/settings";
 import { log as Logger } from "@zos/utils";
 
@@ -30,7 +30,8 @@ class ClockService {
     }
     try {
       if (this.timeSensor && typeof this.timeSensor.getHourFormat === "function") {
-        return this.timeSensor.getHourFormat() === 0;
+        const format12 = TIME_HOUR_FORMAT_12 !== undefined ? TIME_HOUR_FORMAT_12 : 0;
+        return this.timeSensor.getHourFormat() === format12;
       }
     } catch (e) {
       logger.warn("Time.getHourFormat error:", e);
