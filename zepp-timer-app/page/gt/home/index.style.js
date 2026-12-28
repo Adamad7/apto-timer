@@ -1,92 +1,101 @@
 /**
- * Definicje geometrii, kolorów i stylów widżetów dla ekranu głównego timera.
- * Urządzenie referencyjne: Amazfit Balance (480×480 px round AMOLED).
+ * Layout constants and widget geometry for the Home (Timer List) screen.
+ * Amazfit Balance: 480x480 round AMOLED, pure black background (0x000000).
  */
 import * as hmUI from "@zos/ui";
 import { px } from "@zos/utils";
 
 export const SCREEN_SIZE = px(480);
-export const CENTER_X = SCREEN_SIZE / 2;
-export const CENTER_Y = SCREEN_SIZE / 2;
-export const RADIUS = px(210);
-export const LINE_WIDTH = px(14);
 
-export const COLORS = {
-  BG_ARC: 0x262626,
-  PROGRESS_ARC: 0x00e5ff,
+export const HOME_COLORS = {
+  BG: 0x000000,
+  CARD_BG: 0x1a1a1d,
+  CARD_PRESS: 0x2c2c30,
+  CARD_BORDER: 0x2e2e32,
+  BTN_NEUTRAL: 0x242428,
+  BTN_NEUTRAL_PRESS: 0x36363c,
+  BTN_DISABLED: 0x1c1c1e,
   TEXT_PRIMARY: 0xffffff,
-  STATUS_IDLE: 0x888888,
-  STATUS_RUNNING: 0x00e5ff,
-  STATUS_PAUSED: 0xffcc00,
-  STATUS_FINISHED: 0xff3b30
+  TEXT_MUTED: 0x8e8e93,
+  OVERDUE_ACCENT: 0xff5252,
+  OVERDUE_FILL: 0x4d1717,
+  DELETE_BG: 0xd32f2f,
+  DELETE_PRESS: 0xb71c1c,
+  OVERLAY_SCRIM: 0x000000,
+  OVERLAY_PANEL: 0x161618
 };
 
-export const BG_ARC_STYLE = {
-  x: 0,
-  y: 0,
-  w: SCREEN_SIZE,
-  h: SCREEN_SIZE,
-  center_x: CENTER_X,
-  center_y: CENTER_Y,
-  radius: RADIUS,
-  start_angle: -90,
-  end_angle: 270,
-  color: COLORS.BG_ARC,
-  line_width: LINE_WIDTH
+export const HEADER_LAYOUT = {
+  Y: px(62),
+  BTN_W: px(104),
+  BTN_H: px(72),
+  BTN_RADIUS: px(36),
+  ADD_X: px(128),
+  SETTINGS_X: px(248),
+  ICON_SIZE: px(36)
 };
 
-export const PROGRESS_ARC_STYLE = {
-  x: 0,
-  y: 0,
-  w: SCREEN_SIZE,
-  h: SCREEN_SIZE,
-  center_x: CENTER_X,
-  center_y: CENTER_Y,
-  radius: RADIUS,
-  start_angle: -90,
-  end_angle: 270,
-  color: COLORS.PROGRESS_ARC,
-  line_width: LINE_WIDTH
+export const GRID_LAYOUT = {
+  START_Y: px(154),
+  COL_X: [px(42), px(248)],
+  CARD_W: px(190),
+  CARD_H: px(116),
+  CARD_RADIUS: px(24),
+  ROW_STRIDE: px(132),
+  BOTTOM_PADDING: px(120),
+  ICON_SM: px(20),
+  ICON_GAP: px(10),
+  ICON_BOTTOM_OFFSET: px(28)
 };
 
-export const TIME_TEXT_STYLE = {
-  x: 0,
-  y: CENTER_Y - px(50),
-  w: SCREEN_SIZE,
-  h: px(70),
-  color: COLORS.TEXT_PRIMARY,
-  text_size: px(60),
+export const EMPTY_STATE_LAYOUT = {
+  ICON_X: px(192),
+  ICON_Y: px(188),
+  ICON_SIZE: px(96),
+  TEXT_X: px(60),
+  TEXT_Y: px(298),
+  TEXT_W: px(360),
+  TEXT_H: px(40),
+  TEXT_SIZE: px(26)
+};
+
+export const OVERLAY_LAYOUT = {
+  TITLE_Y: px(84),
+  TITLE_H: px(48),
+  TITLE_SIZE: px(36),
+  BTN_X: px(90),
+  BTN_W: px(300),
+  BTN_H: px(80),
+  BTN_RADIUS: px(40),
+  DELETE_Y: px(162),
+  EDIT_Y: px(262),
+  CANCEL_HINT_Y: px(366),
+  ICON_SIZE: px(32),
+  ICON_OFFSET_X: px(32),
+  LABEL_OFFSET_X: px(76),
+  LABEL_SIZE: px(28)
+};
+
+export function getCardTextSize(displayTime) {
+  if (typeof displayTime === "string" && displayTime.length >= 7) {
+    return px(28);
+  }
+  if (typeof displayTime === "string" && displayTime.length >= 6) {
+    return px(32);
+  }
+  return px(36);
+}
+
+export function getTotalContentHeight(timerCount) {
+  if (timerCount <= 0) {
+    return SCREEN_SIZE;
+  }
+  const rows = Math.ceil(timerCount / 2);
+  const contentBottom = GRID_LAYOUT.START_Y + rows * GRID_LAYOUT.ROW_STRIDE + GRID_LAYOUT.BOTTOM_PADDING;
+  return Math.max(SCREEN_SIZE, contentBottom);
+}
+
+export const TEXT_CENTER_ALIGN = {
   align_h: hmUI.align.CENTER_H,
   align_v: hmUI.align.CENTER_V
-};
-
-export const STATUS_TEXT_STYLE = {
-  x: 0,
-  y: CENTER_Y + px(30),
-  w: SCREEN_SIZE,
-  h: px(30),
-  color: COLORS.STATUS_IDLE,
-  text_size: px(20),
-  align_h: hmUI.align.CENTER_H,
-  align_v: hmUI.align.CENTER_V,
-  text: "DOTKNIJ TEKST, ABY STARTOWAĆ"
-};
-
-export const STATUS_CONFIG = {
-  IDLE: {
-    text: "DOTKNIJ TEKST, ABY STARTOWAĆ",
-    color: COLORS.STATUS_IDLE
-  },
-  RUNNING: {
-    text: "ODLICZANIE...",
-    color: COLORS.STATUS_RUNNING
-  },
-  PAUSED: {
-    text: "ZATRZYMANY",
-    color: COLORS.STATUS_PAUSED
-  },
-  FINISHED: {
-    text: "KONIEC!",
-    color: COLORS.STATUS_FINISHED
-  }
 };

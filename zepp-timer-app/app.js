@@ -1,10 +1,20 @@
+import { log as Logger } from "@zos/utils";
+
+const logger = Logger.getLogger("apto-app");
+
 App({
-  globalData: {},
+  globalData: {
+    alarmParam: null
+  },
+
   onCreate(options) {
-    console.log("app on create invoke");
+    logger.info("Apto-Timer app onCreate", options);
+    if (options) {
+      this.globalData.alarmParam = options;
+    }
   },
 
   onDestroy(options) {
-    console.log("app on destroy invoke");
-  },
+    logger.info("Apto-Timer app onDestroy", options);
+  }
 });

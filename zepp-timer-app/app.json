@@ -5,8 +5,8 @@
     "appName": "Apto Timer",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "1.0.1"
+      "code": 2,
+      "name": "1.1.0"
     },
     "icon": "icon.png",
     "vender": "zepp",
@@ -14,7 +14,8 @@
   },
   "permissions": [
     "data:os.device.info",
-    "device:os.local_storage"
+    "device:os.local_storage",
+    "device:os.alarm"
   ],
   "runtime": {
     "apiVersion": {
@@ -29,7 +30,10 @@
       "module": {
         "page": {
           "pages": [
-            "page/gt/home/index.page"
+            "page/gt/home/index.page",
+            "page/gt/timer/index.page",
+            "page/gt/editor/index.page",
+            "page/gt/settings/index.page"
           ]
         }
       },

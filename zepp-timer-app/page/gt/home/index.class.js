@@ -1,162 +1,142 @@
 /**
- * Czysta klasa logiki i maszyny stanów timera ekranu głównego (Pure JS).
- * Rygor: Brak importów z @zos/* — w 100% testowalna w środowisku Node.js.
+ * Pure state and view-model logic for the Home (Timer List) screen (Pure JS).
+ * Zero @zos/* imports — 100% testable in Node.js.
  */
 
-import { formatTime } from "../../../utils/format.js";
+import { formatDurationSec, formatCountdownMs } from "../../../utils/format.js";
+import { calculateProgress } from "../../../utils/timerEngine.js";
 import {
-  calculateProgress,
-  calculateEndAngleFromMs,
-  DEFAULT_START_ANGLE,
-  DEFAULT_SWEEP_ANGLE
-} from "../../../utils/timerEngine.js";
+  MAX_TIMERS,
+  SESSION_STATE,
+  sortTimersByLastUsed,
+  computeSessionRemainingMs
+} from "../../../utils/timerStore.js";
 
-export const TIMER_STATE = {
-  IDLE: "IDLE",
-  RUNNING: "RUNNING",
-  PAUSED: "PAUSED",
-  FINISHED: "FINISHED"
-};
-
-export class HomeTimerLogic {
+export class HomeScreenLogic {
   /**
-   * @param {Object} options
-   * @param {number} [options.totalDurationMs=15000] - Całkowity czas odliczania w ms
-   * @param {number} [options.updateIntervalMs=33] - Interwał odświeżania w ms (~30 FPS)
+   * @param {Object} [options]
+   * @param {Array<Object>} [options.timers=[]]
+   * @param {Record<string, Object>} [options.sessions={}]
    */
-  constructor({ totalDurationMs = 15000, updateIntervalMs = 33 } = {}) {
-    this.totalDurationMs = Math.max(0, totalDurationMs);
-    this.remainingMs = this.totalDurationMs;
-    this.updateIntervalMs = updateIntervalMs;
-    this.state = TIMER_STATE.IDLE;
+  constructor({ timers = [], sessions = {} } = {}) {
+    this.timers = sortTimersByLastUsed(timers);
+    this.sessions = sessions && typeof sessions === "object" ? { ...sessions } : {};
+    this.overlayTimerId = null;
+  }
+
+  setData({ timers, sessions }) {
+    if (Array.isArray(timers)) {
+      this.timers = sortTimersByLastUsed(timers);
+    }
+    if (sessions && typeof sessions === "object") {
+      this.sessions = { ...sessions };
+    }
+    if (this.overlayTimerId && !this.timers.some((t) => t.id === this.overlayTimerId)) {
+      this.overlayTimerId = null;
+    }
+  }
+
+  get canAddTimer() {
+    return this.timers.length < MAX_TIMERS;
+  }
+
+  get isEmpty() {
+    return this.timers.length === 0;
+  }
+
+  get hasActiveSessions() {
+    const ids = Object.keys(this.sessions);
+    for (let i = 0; i < ids.length; i++) {
+      if (this.sessions[ids[i]]) return true;
+    }
+    return false;
+  }
+
+  get hasRunningSessions() {
+    const ids = Object.keys(this.sessions);
+    for (let i = 0; i < ids.length; i++) {
+      const s = this.sessions[ids[i]];
+      if (s && s.state === SESSION_STATE.RUNNING) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isTimerActive(timerId) {
+    return Boolean(this.sessions[timerId]);
   }
 
   /**
-   * Rozpoczyna lub wznawia odliczanie.
-   * Jeśli timer był w stanie FINISHED lub pozostały czas wynosi 0, następuje reset.
+   * Opens the Delete/Edit overlay ONLY for an inactive timer.
+   * Running/paused timers cannot be edited or deleted (per SPEC.md).
    *
-   * @returns {string} Aktualny stan po rozpoczęciu
+   * @param {string} timerId
+   * @returns {boolean}
    */
-  start() {
-    if (this.state === TIMER_STATE.FINISHED || this.remainingMs <= 0) {
-      this.remainingMs = this.totalDurationMs;
+  openOverlay(timerId) {
+    if (!timerId || this.isTimerActive(timerId)) {
+      return false;
     }
-    this.state = TIMER_STATE.RUNNING;
-    return this.state;
+    const exists = this.timers.some((t) => t.id === timerId);
+    if (!exists) {
+      return false;
+    }
+    this.overlayTimerId = timerId;
+    return true;
   }
 
-  /**
-   * Wstrzymuje odliczanie.
-   *
-   * @returns {string} Aktualny stan po wstrzymaniu
-   */
-  pause() {
-    if (this.state === TIMER_STATE.RUNNING) {
-      this.state = TIMER_STATE.PAUSED;
-    }
-    return this.state;
+  closeOverlay() {
+    this.overlayTimerId = null;
   }
 
-  /**
-   * Przełącza stan (start <-> pause).
-   *
-   * @returns {string} Aktualny stan po przełączeniu
-   */
-  toggle() {
-    if (this.state === TIMER_STATE.RUNNING) {
-      return this.pause();
-    }
-    return this.start();
-  }
-
-  /**
-   * Resetuje timer do stanu początkowego IDLE.
-   *
-   * @param {number} [newDurationMs] - Opcjonalna nowa długość timera
-   */
-  reset(newDurationMs) {
-    if (typeof newDurationMs === "number" && newDurationMs >= 0) {
-      this.totalDurationMs = newDurationMs;
-    }
-    this.remainingMs = this.totalDurationMs;
-    this.state = TIMER_STATE.IDLE;
-  }
-
-  /**
-   * Wykonuje pojedynczy krok czasowy (tick animacji).
-   *
-   * @param {number} [deltaMs] - Upływ czasu w ms (domyślnie updateIntervalMs)
-   * @returns {Object} Aktualny stan projekcji dla widoku
-   */
-  tick(deltaMs = this.updateIntervalMs) {
-    if (this.state !== TIMER_STATE.RUNNING) {
-      return this.getSnapshot();
-    }
-
-    this.remainingMs = Math.max(0, this.remainingMs - deltaMs);
-
-    if (this.remainingMs <= 0) {
-      this.remainingMs = 0;
-      this.state = TIMER_STATE.FINISHED;
-    }
-
-    return this.getSnapshot();
-  }
-
-  /**
-   * Zwraca pełny snapshot stanu i danych do odrysowania widżetów.
-   *
-   * @returns {Object}
-   */
-  getSnapshot() {
-    const progress = calculateProgress(this.remainingMs, this.totalDurationMs);
-    const endAngle = calculateEndAngleFromMs(
-      this.remainingMs,
-      this.totalDurationMs,
-      DEFAULT_START_ANGLE,
-      DEFAULT_SWEEP_ANGLE
-    );
-    const formattedTime = formatTime(this.remainingMs);
-
+  getOverlayTarget() {
+    if (!this.overlayTimerId) return null;
+    const timer = this.timers.find((t) => t.id === this.overlayTimerId);
+    if (!timer) return null;
     return {
-      state: this.state,
-      remainingMs: this.remainingMs,
-      totalDurationMs: this.totalDurationMs,
-      progress,
-      endAngle,
-      formattedTime,
-      isRunning: this.state === TIMER_STATE.RUNNING,
-      isPaused: this.state === TIMER_STATE.PAUSED,
-      isFinished: this.state === TIMER_STATE.FINISHED,
-      isIdle: this.state === TIMER_STATE.IDLE
+      id: timer.id,
+      formattedDuration: formatDurationSec(timer.durationSec)
     };
   }
 
-  get formattedTime() {
-    return formatTime(this.remainingMs);
-  }
+  /**
+   * Computes view models for all saved timer cards in a 2-column grid.
+   *
+   * @param {number} [nowMs=Date.now()]
+   * @returns {Array<Object>}
+   */
+  getCardViewModels(nowMs = Date.now()) {
+    return this.timers.map((t, index) => {
+      const session = this.sessions[t.id] || null;
+      const isActive = Boolean(session);
+      const isRunning = isActive && session.state === SESSION_STATE.RUNNING;
+      const isPaused = isActive && session.state === SESSION_STATE.PAUSED;
+      const totalMs = t.durationSec * 1000;
+      const remainingMs = isActive ? computeSessionRemainingMs(session, nowMs) : totalMs;
+      const isOverdue = isActive && remainingMs <= 0;
+      const progress = isActive ? calculateProgress(remainingMs, totalMs) : 0;
+      const displayTime = isActive
+        ? formatCountdownMs(remainingMs)
+        : formatDurationSec(t.durationSec);
 
-  get progress() {
-    return calculateProgress(this.remainingMs, this.totalDurationMs);
-  }
-
-  get endAngle() {
-    return calculateEndAngleFromMs(this.remainingMs, this.totalDurationMs);
-  }
-
-  get isRunning() {
-    return this.state === TIMER_STATE.RUNNING;
-  }
-
-  get isPaused() {
-    return this.state === TIMER_STATE.PAUSED;
-  }
-
-  get isFinished() {
-    return this.state === TIMER_STATE.FINISHED;
-  }
-
-  get isIdle() {
-    return this.state === TIMER_STATE.IDLE;
+      return {
+        id: t.id,
+        index,
+        row: Math.floor(index / 2),
+        col: index % 2,
+        durationSec: t.durationSec,
+        isActive,
+        isRunning,
+        isPaused,
+        isOverdue,
+        remainingMs,
+        progress,
+        displayTime,
+        keepScreenOn: Boolean(t.keepScreenOn),
+        hasTicking: t.tickIntervalSec > 0,
+        tickIntervalSec: t.tickIntervalSec
+      };
+    });
   }
 }

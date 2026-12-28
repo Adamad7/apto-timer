@@ -1,2 +1,65 @@
 msgid "appName"
 msgstr "Apto Timer"
+
+msgid "empty_timers"
+msgstr "Brak timerów"
+
+msgid "overlay_delete"
+msgstr "Usuń"
+
+msgid "overlay_edit"
+msgstr "Edytuj"
+
+msgid "editor_new_title"
+msgstr "Nowy timer"
+
+msgid "editor_edit_title"
+msgstr "Edytuj timer"
+
+msgid "opt_keep_screen_on"
+msgstr "Ekran wł."
+
+msgid "opt_ticking"
+msgstr "Tykanie"
+
+msgid "opt_off"
+msgstr "Wył."
+
+msgid "timer_paused"
+msgstr "Wstrzymany"
+
+msgid "timer_done"
+msgstr "Koniec czasu"
+
+msgid "settings_title"
+msgstr "Kolor motywu"
+
+msgid "theme_cyan"
+msgstr "Cyjan"
+
+msgid "theme_blue"
+msgstr "Elektryczny błękit"
+
+msgid "theme_mint"
+msgstr "Miętowa zieleń"
+
+msgid "theme_lime"
+msgstr "Limonkowy puls"
+
+msgid "theme_amber"
+msgstr "Bursztynowe złoto"
+
+msgid "theme_orange"
+msgstr "Zachodzący pomarańcz"
+
+msgid "theme_coral"
+msgstr "Koralowa czerwień"
+
+msgid "theme_pink"
+msgstr "Gorący róż"
+
+msgid "theme_violet"
+msgstr "Miękki fiolet"
+
+msgid "theme_silver"
+msgstr "Czyste srebro"

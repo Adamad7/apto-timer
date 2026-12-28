@@ -1,2 +1,65 @@
 msgid "appName"
 msgstr "Apto Timer"
+
+msgid "empty_timers"
+msgstr "No timers"
+
+msgid "overlay_delete"
+msgstr "Delete"
+
+msgid "overlay_edit"
+msgstr "Edit"
+
+msgid "editor_new_title"
+msgstr "New Timer"
+
+msgid "editor_edit_title"
+msgstr "Edit Timer"
+
+msgid "opt_keep_screen_on"
+msgstr "Screen on"
+
+msgid "opt_ticking"
+msgstr "Ticking"
+
+msgid "opt_off"
+msgstr "Off"
+
+msgid "timer_paused"
+msgstr "Paused"
+
+msgid "timer_done"
+msgstr "Time's up"
+
+msgid "settings_title"
+msgstr "Theme Color"
+
+msgid "theme_cyan"
+msgstr "Cyan"
+
+msgid "theme_blue"
+msgstr "Electric Blue"
+
+msgid "theme_mint"
+msgstr "Mint Green"
+
+msgid "theme_lime"
+msgstr "Lime Pulse"
+
+msgid "theme_amber"
+msgstr "Amber Gold"
+
+msgid "theme_orange"
+msgstr "Sunset Orange"
+
+msgid "theme_coral"
+msgstr "Coral Red"
+
+msgid "theme_pink"
+msgstr "Hot Pink"
+
+msgid "theme_violet"
+msgstr "Soft Violet"
+
+msgid "theme_silver"
+msgstr "Pure Silver"

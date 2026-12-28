@@ -1,43 +1,23 @@
-# Apto-Timer — Multiplatform Ecosystem Agents Manifest
+# Apto-Timer — Workspace Agent Rules
 
-## 1. Project Overview & Repository Strategy
-`apto-timer` is a multiplatform timer ecosystem designed for precision timing, smooth visual feedback, and cross-device interoperability.
-The repository is structured as a modular monorepo:
-- `zepp-timer-app/` — Smartwatch application targeting Amazfit Balance (Zepp OS 3.0, round 480×480 px AMOLED).
-- *(Future)* Mobile companion apps (Android / iOS) for managing timer presets, intervals, and historical statistics.
+## Repository Map
+- `zepp-timer-app/` — Amazfit Balance smartwatch app (Zepp OS 3.0 / API 3, 480×480 round AMOLED, ESM `"type": "module"`).
+- *(Future)* Mobile companion apps sharing pure core logic.
 
----
+## Architectural Invariants
+1. **Pure Core Isolation:** Modules in `utils/` and `page/**/*.class.js` must NEVER import `@zos/*`, `@zeppos/*`, DOM, or mobile SDKs. They must run directly in Node.js without shims or mocks.
+2. **Screen Triad Pattern:** Every Zepp OS screen splits into `*.page.js` (lifecycle, widgets, timers), `*.class.js` (pure state machine & math), and `*.style.js` (layout & geometry). Never embed timing math in UI callbacks.
+3. **Embedded Runtime Safety:** Use `@zos/timer` (never `setInterval`/`setTimeout`), mutate widgets via `setProperty` instead of recreating them, and stop all timers/listeners in `onDestroy()`.
+4. **Testability First:** Any change to timing math, angle mapping, formatting, or state transitions must include Node.js unit tests.
+5. **Simplicity:** Favor small, single-purpose modules over unnecessary abstractions.
+6. **Living Documentation:** `SPEC.md` and `ARCHITECTURE.md` are the authoritative specification and architecture documents. Any future change to functionality, data models, UI flows, or architecture MUST also update `SPEC.md` and/or `ARCHITECTURE.md` accordingly.
 
-## 2. Global Agent Modes (Personas)
-When interacting with this codebase, adopt one of the following explicit modes depending on the user request:
+## Commands (`zepp-timer-app/`)
+- Unit tests: `npm test` (`node --test tests/*.test.js`)
+- Build bundle: `zeus build`
 
-### A. Logic & Algorithm Mode (`Core-Agent`)
-- **Scope:** Pure JavaScript/TypeScript utilities, calculation engines, business rules, formatters, and domain state machines.
-- **Strict Boundary:** Must NEVER import platform-specific SDKs (no `@zos/*`, no browser DOM, no mobile SDKs). All code written in this mode must execute cleanly in a standard Node.js runtime and test runners without shims or emulators.
-
-### B. Platform UI & Runtime Mode (`Zepp-UI-Agent` / `Mobile-Agent`)
-- **Scope:** Platform-specific screens, widget layouts, event dispatching, hardware sensor hooks, and lifecycle management.
-- **Strict Boundary:** Operates exclusively within specific subproject directories (e.g., `zepp-timer-app/`). Never reinvents domain or timing calculations; delegates all state and progress math to pure core classes.
-
-### C. Quality Assurance & Test Mode (`QA-Test-Agent`)
-- **Scope:** Test-driven development (TDD), unit test suites (`tests/`), edge case generation, state transition validation, and regression prevention.
-- **Responsibilities:**
-  1. Authors comprehensive unit test suites for pure logic modules (`utils/`, `services/`, domain classes).
-  2. Identifies and covers edge-case scenarios (e.g., 0 duration, rapid pause/resume toggling, millisecond truncation, integer overflow).
-  3. Prepares smoke test checklists and regression test plans for verification inside platform simulators and physical target devices.
-- **Strict Boundary:** Does not write production UI layout code; focuses strictly on test harnesses, assertions, and verification criteria.
-
-### D. Architectural Review & Audit Mode (`Auditor-Agent`)
-- **Scope:** Cross-project architectural integrity, code cleanliness, memory leak detection (lifecycle cleanup), asset optimization, and build artifact validation.
-- **Checklist:**
-  1. Ensures strict separation of concerns (no UI logic leaked into pure classes, no `@zos/*` inside pure modules).
-  2. Verifies that all hardware and platform timers/listeners are systematically cleaned up on destruction.
-  3. Confirms that assets are optimized for embedded targets and bundles compile without errors or warnings.
-
----
-
-## 3. General Development Protocols & Best Practices
-1. **Context Boundary:** Do not read or index `node_modules/`, `dist/`, binary assets (`.zab`, `.png`), or lockfiles unless explicitly requested by the user.
-2. **Clean Separation:** Keep business logic isolated from presentation layouts to allow seamless code sharing between the smartwatch app and future mobile targets.
-3. **Simplicity Over Over-Engineering:** Favor small, single-purpose classes and pure functions over complex enterprise design patterns.
-4. **Testability First:** Any timing math, progress percentage calculation, or data parser must be accompanied by unit tests that run independently of the device simulator.
+## On-Demand Skills & Token Efficiency
+- Detailed platform rules and checklists live in `.agents/skills/` (loaded on demand):
+  - `zepp-os-ui` — Zepp OS 3.0 widgets, geometry, timers, storage, routing, haptics, and i18n.
+  - `zepp-qa-audit` — TDD edge-case matrix, architectural/memory-leak audit, and simulator/build verification.
+- Respect `.agentignore` (skip `node_modules/`, `dist/`, lockfiles, binary assets). Prefer targeted file reads over broad scans.

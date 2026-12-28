@@ -1,0 +1,57 @@
+/**
+ * System clock & time format adapter (@zos/sensor Time + @zos/settings).
+ */
+import { Time } from "@zos/sensor";
+import { getTimeFormat, TIME_FORMAT_12 } from "@zos/settings";
+import { log as Logger } from "@zos/utils";
+
+import { formatClockTime } from "../utils/format.js";
+
+const logger = Logger.getLogger("apto-clock");
+
+class ClockService {
+  constructor() {
+    this.timeSensor = null;
+    try {
+      this.timeSensor = new Time();
+    } catch (e) {
+      logger.warn("Time sensor init fallback:", e);
+      this.timeSensor = null;
+    }
+  }
+
+  is12HourFormat() {
+    try {
+      if (typeof getTimeFormat === "function") {
+        return getTimeFormat() === TIME_FORMAT_12;
+      }
+    } catch (e) {
+      logger.warn("getTimeFormat error:", e);
+    }
+    try {
+      if (this.timeSensor && typeof this.timeSensor.getHourFormat === "function") {
+        return this.timeSensor.getHourFormat() === 0;
+      }
+    } catch (e) {
+      logger.warn("Time.getHourFormat error:", e);
+    }
+    return false;
+  }
+
+  getFormattedCurrentTime() {
+    const is12h = this.is12HourFormat();
+    try {
+      if (this.timeSensor) {
+        const hours = this.timeSensor.getHours();
+        const minutes = this.timeSensor.getMinutes();
+        return formatClockTime(hours, minutes, is12h);
+      }
+    } catch (e) {
+      logger.warn("Time sensor read error:", e);
+    }
+    const now = new Date();
+    return formatClockTime(now.getHours(), now.getMinutes(), is12h);
+  }
+}
+
+export const clockService = new ClockService();
