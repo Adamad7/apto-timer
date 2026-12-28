@@ -1,0 +1,22 @@
+[
+  { "query": "How do I build a watch face (clock face) for Zepp OS rather than a regular app?", "should_trigger": true },
+  { "query": "configure the watchface module in app.json and the WatchFace() entry", "should_trigger": true },
+  { "query": "handle always-on display (AOD) in my watch face", "should_trigger": true },
+  { "query": "add edit mode so users can customize elements of my watchface", "should_trigger": true },
+  { "query": "draw the current time and date on the clock face", "should_trigger": true },
+  { "query": "show a heart-rate complication on my watchface", "should_trigger": true },
+  { "query": "i've got a legacy hmUI watchface — how do I maintain it?", "should_trigger": true },
+  { "query": "should I use the Watchface Maker tool or code the watchface by hand?", "should_trigger": true },
+  { "query": "customize the lockscreen for my clock face", "should_trigger": true },
+  { "query": "make a digital clock that redraws the time every minute", "should_trigger": true },
+  { "query": "build a regular app (not a watchface) — what's the project structure?", "should_trigger": false },
+  { "query": "read the heart rate from the sensor on the device", "should_trigger": false },
+  { "query": "create a text widget on an app page", "should_trigger": false },
+  { "query": "detect AOD vs normal scene in my app at runtime", "should_trigger": false },
+  { "query": "configure my app's API_LEVEL in app.json", "should_trigger": false },
+  { "query": "persist the user's chosen theme to storage", "should_trigger": false },
+  { "query": "draw on a canvas widget inside an app page", "should_trigger": false },
+  { "query": "read the system time format setting (12h vs 24h)", "should_trigger": false },
+  { "query": "build and preview my project with the Zeus CLI", "should_trigger": false },
+  { "query": "migrate a 1.0 hmUI watchface to the 2.0 @zos api", "should_trigger": false }
+]

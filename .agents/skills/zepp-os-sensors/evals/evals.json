@@ -1,0 +1,53 @@
+{
+  "skill_name": "zepp-os-sensors",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How do I read the heart rate on a Zepp OS watch and get notified when it changes? Which module/class/methods?",
+      "expected_output": "import { HeartRate } from '@zos/sensor', new HeartRate(), subscribe with onCurrentChange, read getCurrent()/getLast(), release offCurrentChange.",
+      "assertions": [
+        "Names HeartRate from @zos/sensor",
+        "Uses onCurrentChange (not onChange) to subscribe",
+        "Reads via getCurrent()/getLast() and releases with offCurrentChange"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "What permission do I need for heart rate, and where do I declare it? Is it the same family as a hardware sensor like the accelerometer?",
+      "expected_output": "data:user.hd.heart_rate in app.json permissions[]; NOT the same family as the accelerometer (health = data:user.hd.*, hardware = device:os.*).",
+      "assertions": [
+        "Cites permission data:user.hd.heart_rate declared in app.json",
+        "States health data uses data:user.hd.* while hardware sensors use device:os.*",
+        "States it is not the same family as the accelerometer"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Is the subscription method the same for every `@zos/sensor` class?",
+      "expected_output": "No — the instantiate->subscribe->read->stop pattern is consistent but method names differ per sensor (onChange vs onCurrentChange).",
+      "assertions": [
+        "States the pattern is consistent but method names differ per sensor",
+        "Gives onChange vs onCurrentChange as an example",
+        "Advises checking the reference"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "How do I trade off sensor update frequency vs battery?",
+      "expected_output": "setFreqMode(FREQ_MODE_LOW|NORMAL|HIGH) on continuous sensors (API_LEVEL >=3.0); higher = more data, more battery.",
+      "assertions": [
+        "Names setFreqMode with FREQ_MODE_LOW/NORMAL/HIGH",
+        "States higher frequency means more data and more battery",
+        "Notes it is API_LEVEL >=3.0 on continuous sensors"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Can I read sensors from the side service?",
+      "expected_output": "No — sensors are on the watch (device app), not the phone side service.",
+      "assertions": [
+        "States sensors run on the watch device app, not the side service"
+      ]
+    }
+  ]
+}

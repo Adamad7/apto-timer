@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Watchface"
+  short_description: "Build Zepp OS watchfaces correctly."
+  default_prompt: "Use $zepp-os-watchface to build a Zepp OS watchface with correct watchface APIs."

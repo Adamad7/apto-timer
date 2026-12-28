@@ -1,0 +1,22 @@
+[
+  { "query": "There's no debugger on the device — what's the best way to debug my Zepp OS app with logging?", "should_trigger": true },
+  { "query": "my page has a silent error that swallows exceptions in a lifecycle callback, how do I catch it?", "should_trigger": true },
+  { "query": "how should I structure my project so the logic is testable with unit tests?", "should_trigger": true },
+  { "query": "translate my app's strings into German using .po files", "should_trigger": true },
+  { "query": "I'm migrating an old hmUI / hmApp 1.0 app to the 2.0 @zos API — where do I start?", "should_trigger": true },
+  { "query": "best way to organize my utils and modules for readability", "should_trigger": true },
+  { "query": "convert my hmSensor calls to the new @zos/sensor api", "should_trigger": true },
+  { "query": "console.log isnt cutting it, how do I get useful logs out of the watch?", "should_trigger": true },
+  { "query": "wrap my app so a crash in onInit doesn't fail silently with no output", "should_trigger": true },
+  { "query": "set up localization so my text shows up in the user's language via gettext", "should_trigger": true },
+  { "query": "read which language the user's system is currently set to", "should_trigger": false },
+  { "query": "which API_LEVEL should I target for device compatibility?", "should_trigger": false },
+  { "query": "show a toast on screen when an error happens", "should_trigger": false },
+  { "query": "send my error logs to the phone app over messaging", "should_trigger": false },
+  { "query": "preview my app in the simulator so I can watch the console output", "should_trigger": false },
+  { "query": "persist a debug-mode flag to local storage", "should_trigger": false },
+  { "query": "lay out the widgets on my screen", "should_trigger": false },
+  { "query": "request a runtime permission from the user", "should_trigger": false },
+  { "query": "wire up the Page() onShow hook to refresh data when returning to a page", "should_trigger": false },
+  { "query": "navigate from the home page to a detail page", "should_trigger": false }
+]

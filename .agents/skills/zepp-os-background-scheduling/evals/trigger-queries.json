@@ -1,0 +1,22 @@
+[
+  { "query": "How do I keep my Zepp OS app doing work in the background after the user leaves it?", "should_trigger": true },
+  { "query": "I want the app to wake up every morning at 8am and run a task", "should_trigger": true },
+  { "query": "push a notification to the watch when a countdown timer finishes", "should_trigger": true },
+  { "query": "how to schedule a one-off task to run 10 minutes from now", "should_trigger": true },
+  { "query": "react to system events like the watch starting to charge or the screen turning on", "should_trigger": true },
+  { "query": "my app needs to periodically sync data even when its closed", "should_trigger": true },
+  { "query": "set an alarm that fires at a specific timestamp and relaunches my app", "should_trigger": true },
+  { "query": "send the user a heads-up notification from the side service", "should_trigger": true },
+  { "query": "run an app-service in the background to tally activity over the whole day", "should_trigger": true },
+  { "query": "i want some code to run when the system goes to sleep or shuts down", "should_trigger": true },
+  { "query": "send data from the device to the phone app right now over the connection", "should_trigger": false },
+  { "query": "read the live step count from the on-device sensor", "should_trigger": false },
+  { "query": "persist a value to storage so it survives the app closing", "should_trigger": false },
+  { "query": "show a modal confirmation dialog on the screen", "should_trigger": false },
+  { "query": "navigate between two pages in my device app", "should_trigger": false },
+  { "query": "build the always-on-display version of my watch face", "should_trigger": false },
+  { "query": "which command builds and packages my app with the Zeus CLI?", "should_trigger": false },
+  { "query": "which permission do I declare in app.json for the alarm/notification feature?", "should_trigger": false },
+  { "query": "detect when the user presses the physical side button", "should_trigger": false },
+  { "query": "fetch the weather forecast from a REST api over http", "should_trigger": false }
+]

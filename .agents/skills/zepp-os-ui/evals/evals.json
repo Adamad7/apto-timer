@@ -1,0 +1,53 @@
+{
+  "skill_name": "zepp-os-ui",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How do I create a text label on a Zepp OS watch screen? Which module and function, and how is it configured?",
+      "expected_output": "import { createWidget, widget } from '@zos/ui'; createWidget(widget.TEXT, { x, y, w, h, text, color, text_size, align_h, align_v }) with sizes wrapped in px().",
+      "assertions": [
+        "Names @zos/ui createWidget(widget.TEXT, options)",
+        "Lists key options (text, color, text_size, align_h/align_v, x/y/w/h)",
+        "States sizes are wrapped in px()"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I created a text widget and want to change its text later. How do I do it on API_LEVEL 3.0 vs 4.0+?",
+      "expected_output": "3.0: w.setProperty(prop.TEXT, 'new'); >=4.0: direct setter w.text = 'new'. Keep the instance, don't recreate.",
+      "assertions": [
+        "States 3.0 uses setProperty(prop.TEXT, ...)",
+        "States >=4.0 allows direct w.text = 'new'",
+        "Advises keeping the widget instance rather than recreating it"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "My layout looks right on one watch but is off on another with a different screen. What's the mechanism to make it adapt, and where does the design size come from?",
+      "expected_output": "px() scales from the target's designWidth; app.json platforms[].st declares the shape (r/s/b); per-shape layout files keep style separate.",
+      "assertions": [
+        "Names px() scaling from designWidth",
+        "Mentions app.json platforms[].st shapes (r/s/b)",
+        "Mentions per-shape layout files / design benchmarks"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Can I build UI in the side service? Why or why not?",
+      "expected_output": "No — UI exists only on the watch (device app/watchface); the side service runs on the phone with no @zos/ui.",
+      "assertions": [
+        "States UI exists only on the watch, not the side service",
+        "Notes the side service runs on the phone without @zos/ui"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Name the widget type id for a button and how to handle its tap.",
+      "expected_output": "widget.BUTTON; handle tap via click_func in options or addEventListener(event.CLICK_DOWN, cb).",
+      "assertions": [
+        "Names widget.BUTTON",
+        "States tap is handled via click_func or addEventListener(event.CLICK_DOWN, ...)"
+      ]
+    }
+  ]
+}

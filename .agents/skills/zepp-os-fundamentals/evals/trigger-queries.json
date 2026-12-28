@@ -1,0 +1,22 @@
+[
+  { "query": "How do I start a brand-new Zepp OS Mini Program from scratch — what's the project structure?", "should_trigger": true },
+  { "query": "what exactly goes in app.json?", "should_trigger": true },
+  { "query": "should this code live in the device app, the side service, or the settings app?", "should_trigger": true },
+  { "query": "which API_LEVEL should I target and how do I handle older devices that don't support it?", "should_trigger": true },
+  { "query": "how do I declare the heart-rate permission in app.json", "should_trigger": true },
+  { "query": "set up an app so it works across both round and square watches", "should_trigger": true },
+  { "query": "explain the difference between the device app context and the side service context", "should_trigger": true },
+  { "query": "im new to zeppos — how is a watchface project laid out compared to a regular app?", "should_trigger": true },
+  { "query": "add the network permission to my app's manifest", "should_trigger": true },
+  { "query": "configure app.json so my app targets API_LEVEL 3.0", "should_trigger": true },
+  { "query": "actually build and run the project — what's the CLI command?", "should_trigger": false },
+  { "query": "lay out the widgets on the screen using px() for different sizes", "should_trigger": false },
+  { "query": "request the heart-rate permission from the user at runtime", "should_trigger": false },
+  { "query": "read the live step count from the sensor", "should_trigger": false },
+  { "query": "send data between the device app and the side service", "should_trigger": false },
+  { "query": "wire up the Page() lifecycle hooks for my screen", "should_trigger": false },
+  { "query": "build the settings config screen for the phone app", "should_trigger": false },
+  { "query": "configure the watchface module and the WatchFace() entry", "should_trigger": false },
+  { "query": "migrate my old 1.0 hmUI app to the 2.0 @zos api", "should_trigger": false },
+  { "query": "debug my app using logging since there's no breakpoint support", "should_trigger": false }
+]

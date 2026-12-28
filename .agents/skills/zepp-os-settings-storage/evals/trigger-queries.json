@@ -1,0 +1,22 @@
+[
+  { "query": "How do I build the settings screen that shows up inside the Zepp phone app?", "should_trigger": true },
+  { "query": "persist user preferences so they survive an app restart", "should_trigger": true },
+  { "query": "sync the user's chosen accent color from the phone settings to the watch", "should_trigger": true },
+  { "query": "what's the storage api for saving key-value data on the device?", "should_trigger": true },
+  { "query": "let the user pick options in the companion settings page", "should_trigger": true },
+  { "query": "save and load my app's data locally", "should_trigger": true },
+  { "query": "i need the settings a user picks on the phone to actually show up on the watch", "should_trigger": true },
+  { "query": "store a flag so I know whether onboarding was already completed", "should_trigger": true },
+  { "query": "build the config UI for my app in the Zepp app using the settings library", "should_trigger": true },
+  { "query": "how do I share settings state between the settings app and the device app?", "should_trigger": true },
+  { "query": "send arbitrary real-time data back and forth between device and phone", "should_trigger": false },
+  { "query": "build the on-device screen UI with text and button widgets", "should_trigger": false },
+  { "query": "read the system units setting (metric vs imperial) on the device", "should_trigger": false },
+  { "query": "fetch the latest config from a remote api over http", "should_trigger": false },
+  { "query": "navigate to a settings page within the device app", "should_trigger": false },
+  { "query": "schedule a background task to run periodically", "should_trigger": false },
+  { "query": "declare a permission in app.json", "should_trigger": false },
+  { "query": "read the heart-rate sensor value", "should_trigger": false },
+  { "query": "set up edit mode on my watchface so users can customize it", "should_trigger": false },
+  { "query": "preview the app in the simulator with the Zeus CLI", "should_trigger": false }
+]

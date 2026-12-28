@@ -1,0 +1,22 @@
+[
+  { "query": "How do I ask the user for the heart-rate permission at runtime and check whether it was granted?", "should_trigger": true },
+  { "query": "how do i find out my app's package name and version while it's running", "should_trigger": true },
+  { "query": "I need to know whether the screen is in always-on display mode or normal mode right now", "should_trigger": true },
+  { "query": "build a Workout Extension that shows live pace and distance during a run", "should_trigger": true },
+  { "query": "add a text-input keyboard so the user can type a quick note in my app", "should_trigger": true },
+  { "query": "I'm making a music player for the watch — how do I control media playback (play/pause/next)?", "should_trigger": true },
+  { "query": "check whether my app already holds the gps permission before I try to use it", "should_trigger": true },
+  { "query": "how can my app read the currently running sport's live data like distance and duration", "should_trigger": true },
+  { "query": "i wanna pop up the system keybord so ppl can enter text", "should_trigger": true },
+  { "query": "detect the current scene so I can simplify my UI when the watch drops to AOD", "should_trigger": true },
+  { "query": "subscribe to heart-rate changes and read the current bpm from the sensor", "should_trigger": false },
+  { "query": "which permission string do I put in app.json to access workout data?", "should_trigger": false },
+  { "query": "draw the always-on-display layout of my watch face", "should_trigger": false },
+  { "query": "send the workout data from the watch to the phone companion app", "should_trigger": false },
+  { "query": "show a toast message on screen saying the action succeeded", "should_trigger": false },
+  { "query": "save the user's selected playlist so it persists across restarts", "should_trigger": false },
+  { "query": "create a text widget that displays a static label on screen", "should_trigger": false },
+  { "query": "build the settings config screen that appears in the Zepp phone app", "should_trigger": false },
+  { "query": "navigate to the workout detail page when the user taps an item", "should_trigger": false },
+  { "query": "schedule my app to wake up and run at a specific time", "should_trigger": false }
+]

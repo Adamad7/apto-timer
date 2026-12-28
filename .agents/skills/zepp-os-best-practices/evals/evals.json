@@ -1,0 +1,54 @@
+{
+  "skill_name": "zepp-os-best-practices",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How do I debug a Zepp OS app? Is there a breakpoint debugger, and what's the recommended logger per context?",
+      "expected_output": "No breakpoint debugger — use logging: @zos/utils log.getLogger in the Device App, console.log in Side Service / Settings App.",
+      "assertions": [
+        "States there is no breakpoint debugger",
+        "Recommends @zos/utils log.getLogger(name) for the Device App",
+        "Recommends console.log for Side Service / Settings App"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "My page crashes but the error log is cut off and unhelpful. How do I get a full stack, given the framework doesn't catch lifecycle errors?",
+      "expected_output": "Wrap lifecycle in try/catch and print e.stack split by line; centralize by wrapping the Page/App constructor.",
+      "assertions": [
+        "Recommends wrapping lifecycle hooks in try/catch",
+        "Shows splitting e.stack by newline and logging each line",
+        "Suggests centralizing by wrapping the Page/App constructor"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "How should I structure a page so I can unit-test its logic without the simulator?",
+      "expected_output": "Separate structure/style/behavior; keep pure logic in classes/utils so it runs under Jest without @zos/* deps.",
+      "assertions": [
+        "Recommends separating rendering, styles, and pure logic into different files",
+        "States pure-JS logic has no @zos/* dependency and can run under Jest"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "How do I localize widget text, and what file format/location?",
+      "expected_output": "@zos/i18n getText(key) with .po files at page/i18n/<locale>.po; defaultLanguage in app.json.",
+      "assertions": [
+        "Names @zos/i18n getText(key)",
+        "States translations are .po files (msgid/msgstr) named by locale",
+        "Notes defaultLanguage is set in app.json"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "I have a Zepp OS 1.0 app using `hmUI`/`hmApp`. How do I move it to the modern API, and is there tooling?",
+      "expected_output": "2.0 @zos/* is a superset of 1.0 hm* (only Device App changes); use the @zeppos/zmt migration CLI.",
+      "assertions": [
+        "States the 2.0 @zos/* API is a superset of 1.0 hm* globals",
+        "Notes only the Device App changes (Settings/Side stay the same)",
+        "Recommends the @zeppos/zmt migration CLI"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "skill_name": "zepp-os-app-control",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I declared a permission in app.json but the feature still fails. What else is required at runtime, and which module/methods?",
+      "expected_output": "Sensitive permissions also need a runtime request via @zos/app requestPermission, after checking queryPermission first.",
+      "assertions": [
+        "Names @zos/app requestPermission({ permissions, callback })",
+        "Says to call queryPermission first and only request if not granted",
+        "Notes this is API_LEVEL >=3.0"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "How do I read my app's id/name/version at runtime?",
+      "expected_output": "@zos/app getPackageInfo() (or getPackageInfoById()) returns id/name/version.",
+      "assertions": [
+        "Names @zos/app getPackageInfo() (or getPackageInfoById())",
+        "States it returns id/name/version"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "How do I read live workout data (e.g. distance) during a session? Module + permission + API_LEVEL?",
+      "expected_output": "@zos/app-access getSportData({ type }, cb) with permission data:user.hd.workout, API_LEVEL >=3.6.",
+      "assertions": [
+        "Names @zos/app-access getSportData",
+        "Cites permission data:user.hd.workout",
+        "States API_LEVEL >=3.6"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Where are `exit` and `launchApp` — in `@zos/app`?",
+      "expected_output": "No — app navigation (exit, launchApp, home) lives in @zos/router, not @zos/app.",
+      "assertions": [
+        "States exit/launchApp/home are in @zos/router, not @zos/app",
+        "Clarifies @zos/app covers package info, scene, permissions, performance"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "What is a Workout Extension and how is it different from a normal app? Any constraints?",
+      "expected_output": "A plug-in that extends the system Workout app; in app.json it is appType app + extType workout + module.data-widget; requires API_LEVEL >=3.6 and specific devices.",
+      "assertions": [
+        "Describes it as a plug-in extending the system Workout app with custom views/data",
+        "States app.json uses \"appType\": \"app\" + \"extType\": \"workout\" (not appType WORKOUT_EXTENSION)",
+        "Notes WORKOUT_EXTENSION is only a CLI scaffold choice",
+        "States requires API_LEVEL >=3.6 and limited device support"
+      ]
+    }
+  ]
+}

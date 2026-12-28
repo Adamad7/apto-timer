@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS App Control"
+  short_description: "Control Zepp OS apps and permissions."
+  default_prompt: "Use $zepp-os-app-control to open apps, request permissions, and integrate Zepp OS app controls."

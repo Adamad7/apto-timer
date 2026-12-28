@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Best Practices"
+  short_description: "Use Zepp OS best practices for debugging, error handling, code organization, i18n, and migration."
+  default_prompt: "Use $zepp-os-best-practices to debug and organize a Zepp OS app following best practices."

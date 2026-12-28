@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Sensors"
+  short_description: "Use Zepp OS sensor and health APIs."
+  default_prompt: "Use $zepp-os-sensors to read sensor data in a Zepp OS app."

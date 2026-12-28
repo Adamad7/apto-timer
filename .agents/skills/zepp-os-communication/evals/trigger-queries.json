@@ -1,0 +1,22 @@
+[
+  { "query": "How do I send data from my watch app to the phone side service?", "should_trigger": true },
+  { "query": "make an http GET request to my api from the side service", "should_trigger": true },
+  { "query": "download an image file onto the watch from a url", "should_trigger": true },
+  { "query": "transfer a file from the phone over to the device", "should_trigger": true },
+  { "query": "connect to an external BLE heart-rate strap from my app", "should_trigger": true },
+  { "query": "fetch json from a rest endpoint and pass the result down to the device", "should_trigger": true },
+  { "query": "how do messages actually flow between device and side — whats this messagebuilder thing?", "should_trigger": true },
+  { "query": "my watch app needs to talk to the companion app running on the phone", "should_trigger": true },
+  { "query": "send a large file to the watch in chunks", "should_trigger": true },
+  { "query": "pair with and read from a bluetooth peripheral over BLE", "should_trigger": true },
+  { "query": "save the data I downloaded into local storage", "should_trigger": false },
+  { "query": "sync the user's chosen settings between the phone and the watch", "should_trigger": false },
+  { "query": "schedule a background task that syncs data every hour", "should_trigger": false },
+  { "query": "show the downloaded image inside an image widget on screen", "should_trigger": false },
+  { "query": "push a notification to the watch", "should_trigger": false },
+  { "query": "read the heart rate from the watch's built-in sensor", "should_trigger": false },
+  { "query": "build the settings page that appears in the Zepp phone app", "should_trigger": false },
+  { "query": "navigate to a results page once the data has loaded", "should_trigger": false },
+  { "query": "which permission do I declare in app.json for internet/network access?", "should_trigger": false },
+  { "query": "read the device model and bluetooth connection state from device info", "should_trigger": false }
+]

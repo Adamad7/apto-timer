@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Background Scheduling"
+  short_description: "Schedule alarms, timers, and app services."
+  default_prompt: "Use $zepp-os-background-scheduling to schedule Zepp OS background work safely."

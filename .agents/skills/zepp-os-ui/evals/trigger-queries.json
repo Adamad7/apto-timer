@@ -1,0 +1,22 @@
+[
+  { "query": "How do I create a text widget and a button on my Zepp OS screen?", "should_trigger": true },
+  { "query": "draw an arc / progress ring on the watch", "should_trigger": true },
+  { "query": "make a scrollable list widget", "should_trigger": true },
+  { "query": "handle a tap event on a button widget", "should_trigger": true },
+  { "query": "use the canvas to draw custom shapes and lines", "should_trigger": true },
+  { "query": "update a widget's color and position after I've created it", "should_trigger": true },
+  { "query": "lay out my UI so it adapts to round, square, and band screens using px()", "should_trigger": true },
+  { "query": "show an image on the screen", "should_trigger": true },
+  { "query": "i need buttns and labels arranged in a column", "should_trigger": true },
+  { "query": "respond to the user dragging their finger across the screen", "should_trigger": true },
+  { "query": "navigate to another page when the button is tapped", "should_trigger": false },
+  { "query": "read the device's screen shape (round vs square) at runtime", "should_trigger": false },
+  { "query": "draw the time and date complication on a watch face", "should_trigger": false },
+  { "query": "persist the value the user entered to storage", "should_trigger": false },
+  { "query": "handle the physical hardware button, not an on-screen one", "should_trigger": false },
+  { "query": "send the tapped value to the phone app", "should_trigger": false },
+  { "query": "read the step count from the sensor to display it", "should_trigger": false },
+  { "query": "which permission do I declare in app.json for my app?", "should_trigger": false },
+  { "query": "build the settings screen that appears in the Zepp phone app", "should_trigger": false },
+  { "query": "render the AOD (always-on) variant of my watch face", "should_trigger": false }
+]

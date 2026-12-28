@@ -1,0 +1,53 @@
+{
+  "skill_name": "zepp-os-device-system",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How do I get the watch's screen shape and size at runtime? Module + permission?",
+      "expected_output": "@zos/device getDeviceInfo() returns width/height/screenShape/deviceName; permission data:os.device.info.",
+      "assertions": [
+        "Names @zos/device getDeviceInfo()",
+        "Mentions screenShape (and width/height) in the result",
+        "Cites permission data:os.device.info"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "How do I react to the physical button / digital crown / a swipe-back gesture?",
+      "expected_output": "@zos/interaction: onKey, onDigitalCrown, onGesture (and onWristMotion).",
+      "assertions": [
+        "Names @zos/interaction",
+        "Maps buttons to onKey, crown to onDigitalCrown, gestures to onGesture"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The user set their watch to 24-hour time and miles. How should my app know that instead of hard-coding?",
+      "expected_output": "Read @zos/settings getTimeFormat, getDistanceUnit, etc., and follow the user's preference.",
+      "assertions": [
+        "Names @zos/settings",
+        "Cites getTimeFormat and getDistanceUnit (or similar getters)",
+        "Says to follow the system preference rather than hard-coding"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "How do I localize visible text, and where do the translations live?",
+      "expected_output": "@zos/i18n getText(key) with .po files (page/i18n/<locale>.po); defaultLanguage in app.json.",
+      "assertions": [
+        "Names @zos/i18n getText(key)",
+        "States translations live in .po files keyed by locale",
+        "Notes defaultLanguage is in app.json"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Where do I find an in-app event bus, a logger, and string↔ArrayBuffer conversion helpers?",
+      "expected_output": "@zos/utils: EventBus, log.getLogger, stringToBuffer/bufferToString.",
+      "assertions": [
+        "Names @zos/utils",
+        "Lists EventBus, log.getLogger, and stringToBuffer/bufferToString"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Navigation & Lifecycle"
+  short_description: "Manage Zepp OS routing and lifecycle."
+  default_prompt: "Use $zepp-os-navigation-lifecycle to navigate between Zepp OS pages and handle lifecycle events."

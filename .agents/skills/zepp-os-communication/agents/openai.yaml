@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Communication"
+  short_description: "Handle device and side-service messaging."
+  default_prompt: "Use $zepp-os-communication to send data between a Zepp OS device app and side service."

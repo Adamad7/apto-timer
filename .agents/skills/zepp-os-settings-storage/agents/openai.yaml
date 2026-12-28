@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Settings & Storage"
+  short_description: "Work with settings UI and storage APIs."
+  default_prompt: "Use $zepp-os-settings-storage to wire a settings toggle into Zepp OS device storage."

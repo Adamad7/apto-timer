@@ -1,0 +1,50 @@
+{
+  "skill_name": "zepp-os-navigation-lifecycle",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How do I navigate from one page to another in a Zepp OS app and pass data? Which module/method?",
+      "expected_output": "@zos/router push({ url, params }); replace swaps the current page instead of stacking.",
+      "assertions": [
+        "Names @zos/router push({ url, params })",
+        "Distinguishes replace as swapping the current page"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In the destination page, which lifecycle hook receives the params and what type is the value?",
+      "expected_output": "Page.onInit(params) receives it as a string; JSON.parse to get the object.",
+      "assertions": [
+        "States onInit(params) receives the data",
+        "States params is a string requiring JSON.parse"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I need to send data back from page B to page A. Can I use `back()` with params? If not, what do I use?",
+      "expected_output": "No — back() cannot pass params; use globalData (getApp()._options.globalData) or sessionStorage.",
+      "assertions": [
+        "States back() cannot pass params",
+        "Recommends globalData or @zos/storage sessionStorage for return/shared state"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "What is the App/Page lifecycle order, and where am I allowed to draw the UI?",
+      "expected_output": "App onCreate -> Page onInit -> Page build -> Page onDestroy -> App onDestroy; draw UI only in build().",
+      "assertions": [
+        "Gives order App onCreate -> Page onInit -> Page build -> Page onDestroy -> App onDestroy",
+        "States UI must be drawn only in build(), not onCreate/onInit"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "What's the difference between `push` and `replace`?",
+      "expected_output": "push keeps history (back returns); replace replaces the current page (no back step).",
+      "assertions": [
+        "States push keeps history and back() returns",
+        "States replace has no back step"
+      ]
+    }
+  ]
+}

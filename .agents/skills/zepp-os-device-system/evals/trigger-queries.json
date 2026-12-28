@@ -1,0 +1,22 @@
+[
+  { "query": "How do I get the device model and screen shape (round vs square) at runtime?", "should_trigger": true },
+  { "query": "handle the physical button press and the digital crown rotation", "should_trigger": true },
+  { "query": "show a toast and a confirm modal dialog", "should_trigger": true },
+  { "query": "read the user's preferred time format (12h vs 24h) and unit system", "should_trigger": true },
+  { "query": "detect a wrist-raise / wrist-motion gesture", "should_trigger": true },
+  { "query": "convert a string to an ArrayBuffer and back on the device", "should_trigger": true },
+  { "query": "i need a simple event bus to pass messages between modules in my app", "should_trigger": true },
+  { "query": "whats the correct way to reference an asset image path on the device?", "should_trigger": true },
+  { "query": "pop up a modal asking the user to confirm before deleting", "should_trigger": true },
+  { "query": "read which language the system is set to so my app can adapt", "should_trigger": true },
+  { "query": "read the live heart rate and accelerometer values", "should_trigger": false },
+  { "query": "navigate to the previous page when the back gesture happens", "should_trigger": false },
+  { "query": "persist the user's chosen unit preference to storage", "should_trigger": false },
+  { "query": "build the settings config screen shown in the Zepp phone app", "should_trigger": false },
+  { "query": "draw a text label widget on the screen", "should_trigger": false },
+  { "query": "send a buffer of bytes to the phone side service", "should_trigger": false },
+  { "query": "push a scheduled notification to the watch", "should_trigger": false },
+  { "query": "make a long page scrollable / swipe between pages", "should_trigger": false },
+  { "query": "which permission do I declare in app.json to read device info?", "should_trigger": false },
+  { "query": "request the gps permission from the user at runtime", "should_trigger": false }
+]

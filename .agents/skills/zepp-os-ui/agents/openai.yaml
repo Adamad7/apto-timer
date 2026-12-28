@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS UI"
+  short_description: "Build Zepp OS watch UI screens."
+  default_prompt: "Use $zepp-os-ui to create a responsive Zepp OS watch screen."

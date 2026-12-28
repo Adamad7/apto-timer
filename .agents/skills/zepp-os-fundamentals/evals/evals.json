@@ -1,0 +1,53 @@
+{
+  "skill_name": "zepp-os-fundamentals",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I need to call an HTTP weather API and show the result on the watch screen. Which runtime context does the network request go in, and how does the watch get the data?",
+      "expected_output": "The HTTP request goes in the side service (app-side); it sends the result to the device app via messaging, which renders with @zos/ui.",
+      "assertions": [
+        "States the network request runs in the side service (app-side)",
+        "Explains the watch has no direct internet and routes through the phone",
+        "Notes the device app renders the result via messaging + @zos/ui"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "What is `API_LEVEL`? If I set `minVersion` to `4.0`, which devices can run my app, and how does it relate to OS version?",
+      "expected_output": "API_LEVEL is the JS-API capability version (independent of OS version); minVersion 4.0 runs only on firmware with API_LEVEL >= 4.0.",
+      "assertions": [
+        "Defines API_LEVEL as the JS-API capability version, independent of OS version",
+        "States minVersion 4.0 means only devices with API_LEVEL >= 4.0 can run it",
+        "Notes newer devices stay backward-compatible / lower minVersion reaches more devices"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Where does `app-side` code run vs `setting` code? What's the difference between a side service and a settings app?",
+      "expected_output": "app-side = side service (background companion JS on the phone, no UI); setting = settings app (config UI in the Zepp phone app). Both run on the phone.",
+      "assertions": [
+        "States app-side is the side service: background phone companion, messaging/fetch, no UI",
+        "States setting is the settings app: configuration UI inside the Zepp phone app",
+        "Notes both run on the phone, not the watch"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Where do I put per-device images, and how does that folder relate to `app.json`?",
+      "expected_output": "Per-device resources go in assets/<target>/ where <target> matches a key in app.json targets.",
+      "assertions": [
+        "States per-device resources go in assets/<target>/",
+        "States <target> must match a key in app.json targets"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "How do I read/set a widget property on `API_LEVEL` 3.5 vs 4.0+?",
+      "expected_output": "On 3.5 use getProperty/setProperty; on >=4.0 use the direct . getter/setter.",
+      "assertions": [
+        "States 3.5 uses getProperty/setProperty",
+        "States >=4.0 allows direct property getter/setter access"
+      ]
+    }
+  ]
+}

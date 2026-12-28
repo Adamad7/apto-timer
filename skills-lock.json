@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "skills": {
+    "zepp-os-app-control": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-app-control/SKILL.md",
+      "computedHash": "9e29f6008e9caa354efb751ddb6612d0c6ba058cab7cdb7b4b8e1ddbcc40f9c0"
+    },
+    "zepp-os-background-scheduling": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-background-scheduling/SKILL.md",
+      "computedHash": "6cb0472be94a72fd85b3a805d64603505927e5f69d0c77470a67d641eb273ea6"
+    },
+    "zepp-os-best-practices": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-best-practices/SKILL.md",
+      "computedHash": "3501bc1f9c53191affcbe4578cad596f9025c6eb711c246ae67cd5c03272501d"
+    },
+    "zepp-os-communication": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-communication/SKILL.md",
+      "computedHash": "6e6cdd22ceced43ce5cc7b776c45d4c6a9c47848a8540a039d5ba38758268b70"
+    },
+    "zepp-os-device-system": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-device-system/SKILL.md",
+      "computedHash": "043d621903cc3ed820a7772eaff93d93efcd7cd05cbc78944af4d3970ce5ce31"
+    },
+    "zepp-os-fundamentals": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-fundamentals/SKILL.md",
+      "computedHash": "54756bbfa3935491d29283c0e9cf2ad5177e62cfad49f45da45a814781bfd621"
+    },
+    "zepp-os-navigation-lifecycle": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-navigation-lifecycle/SKILL.md",
+      "computedHash": "76bd648c005a3406727c042e89e1be4f65d9840593e5747305c971d80bd40a52"
+    },
+    "zepp-os-sensors": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-sensors/SKILL.md",
+      "computedHash": "2a47cd4b6ef60039f1bdfc92c414a198eb5952f22f95fe1a00f7efeabf575db1"
+    },
+    "zepp-os-settings-storage": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-settings-storage/SKILL.md",
+      "computedHash": "460b74a69a3f536cf852a1e5294e3b332f7719257620203765836cf43ffb292d"
+    },
+    "zepp-os-ui": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-ui/SKILL.md",
+      "computedHash": "8438fd3225b18c9ddfd4c975e6991465309257e75c02bc033341e4504aad140c"
+    },
+    "zepp-os-watchface": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zepp-os-watchface/SKILL.md",
+      "computedHash": "7d2aead827850281e746dd689065e3cddbdf3e06229f49ddb51000a3228e9d15"
+    },
+    "zeus-cli": {
+      "source": "osben/zepp-os-skills",
+      "sourceType": "github",
+      "skillPath": "skills/zeus-cli/SKILL.md",
+      "computedHash": "699b7a38877feb2356d73002208dfec7575debc15da8efca455ff6fc35f48346"
+    }
+  }
+}

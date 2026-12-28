@@ -1,0 +1,52 @@
+{
+  "skill_name": "zepp-os-background-scheduling",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I need code to keep running every 10 seconds even when the watch screen turns off. What should I use, and what won't work?",
+      "expected_output": "@zos/timer createSysTimer in an app service fires regardless of screen state; plain setInterval/setTimeout dies on screen sleep.",
+      "assertions": [
+        "Recommends @zos/timer createSysTimer (API_LEVEL >=4.0) registered in an app service",
+        "States plain setInterval/setTimeout won't survive screen sleep"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "How do I run logic in the background independent of the foreground page in Zepp OS? Module + permission?",
+      "expected_output": "@zos/app-service (start/stop/getAllAppServices/exit) with permission device:os.bg_service, declared via module.app-service in app.json.",
+      "assertions": [
+        "Names @zos/app-service",
+        "Cites permission device:os.bg_service",
+        "Notes it is declared via module.app-service in app.json"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "How do I wake my app at a specific wall-clock time that survives the app being closed?",
+      "expected_output": "@zos/alarm set({ time, repeat_type }) sets persistent alarms; permission device:os.alarm.",
+      "assertions": [
+        "Names @zos/alarm set(...)",
+        "States alarms persist across app exit",
+        "Cites permission device:os.alarm"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "How do I push a notification to the watch's notification center? Module + permission?",
+      "expected_output": "@zos/notification notify(option), permission device:os.notification.",
+      "assertions": [
+        "Names @zos/notification notify(...)",
+        "Cites permission device:os.notification"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "What's the difference between `@zos/alarm` and a timer?",
+      "expected_output": "Alarm wakes the app at a clock time and persists across exit; a timer only runs while the app/service is alive.",
+      "assertions": [
+        "States alarm persists across exit and wakes at wall-clock time",
+        "States timers only run while the app/service is alive"
+      ]
+    }
+  ]
+}

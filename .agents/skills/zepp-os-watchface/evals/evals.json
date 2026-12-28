@@ -1,0 +1,52 @@
+{
+  "skill_name": "zepp-os-watchface",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How does a Zepp OS watchface project differ from an app project in `app.json` and entry point?",
+      "expected_output": "appType is \"watchface\" (not \"app\") and the module is module.watchface (path + main/editable/lockscreen), not module.page.",
+      "assertions": [
+        "States appType is \"watchface\"",
+        "States the module is module.watchface (not module.page)",
+        "Mentions main/editable/lockscreen flags"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "What's the entry function for a watchface, and does it have pages/navigation?",
+      "expected_output": "WatchFace({ build, initView, onInit, onDestroy }) — a single render surface with no pages and no router/navigation.",
+      "assertions": [
+        "Names WatchFace({ ... }) as the entry",
+        "States there are no pages and no router/navigation"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "What is AOD and how do I handle it in a watchface?",
+      "expected_output": "AOD = Always-On Display; detect with getScene() === SCENE_AOD (from @zos/app) and render a minimal low-power layout.",
+      "assertions": [
+        "Defines AOD as the Always-On low-power dimmed scene",
+        "Detects it via getScene() === SCENE_AOD from @zos/app",
+        "Advises rendering a minimal low-power layout"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Which UI/sensor APIs does a modern (2.0+) watchface use vs a 1.0 one?",
+      "expected_output": "2.0+ uses @zos/* modules (@zos/ui, @zos/sensor, @zos/fs); 1.0 used global hm* namespaces (hmUI, hmSensor, ...).",
+      "assertions": [
+        "States 2.0+ uses @zos/* modules like apps",
+        "States 1.0 used global hm* namespaces with no imports"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Besides coding, is there another way to make a watchface?",
+      "expected_output": "Yes — the visual Watchface Maker (watchface.zepp.com), no programming needed.",
+      "assertions": [
+        "Names the visual Watchface Maker",
+        "States it requires no programming"
+      ]
+    }
+  ]
+}

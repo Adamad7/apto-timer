@@ -1,0 +1,22 @@
+[
+  { "query": "How do I read the current heart rate on a Zepp OS device and get a callback whenever it updates?", "should_trigger": true },
+  { "query": "how do i get the step count on the watch", "should_trigger": true },
+  { "query": "need to grab the spo2 / blood oxygen readign from the senser on the device", "should_trigger": true },
+  { "query": "I want my app to know when the user starts moving — read the accelerometer on the watch", "should_trigger": true },
+  { "query": "My fitness app needs the user's calories burned today plus their current bpm", "should_trigger": true },
+  { "query": "How do I get the watch's GPS coordinates for a running-tracker app?", "should_trigger": true },
+  { "query": "I'm building a sleep tracker. At the end of the flow I need to pull last night's sleep stages and the user's resting heart rate, then show a summary on screen.", "should_trigger": true },
+  { "query": "whats the api for the gyroscope and compass heading on a zepp watch", "should_trigger": true },
+  { "query": "how can I check the battery level and tell if the watch is currently being worn?", "should_trigger": true },
+  { "query": "fetch the user's stress level and today's weather on the device", "should_trigger": true },
+  { "query": "How do I send the heart rate readings I collected over to the phone companion app?", "should_trigger": false },
+  { "query": "Persist the user's daily step total so it survives an app restart", "should_trigger": false },
+  { "query": "Draw a live heart-rate complication on my watch face", "should_trigger": false },
+  { "query": "How do I request the heart_rate permission from the user at runtime?", "should_trigger": false },
+  { "query": "Run a task in the background that logs the step count every 30 minutes even when the app is closed", "should_trigger": false },
+  { "query": "Detect when the user presses the physical side button or turns the digital crown", "should_trigger": false },
+  { "query": "Build a Workout Extension screen that shows live pace and distance during a run", "should_trigger": false },
+  { "query": "How do I read whether the user's system settings are metric or imperial units?", "should_trigger": false },
+  { "query": "Which permission string do I declare in app.json to use the accelerometer?", "should_trigger": false },
+  { "query": "Show a toast on screen that says 'Goal reached!' — what's the UI API for that?", "should_trigger": false }
+]

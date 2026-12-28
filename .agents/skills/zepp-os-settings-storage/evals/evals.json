@@ -1,0 +1,54 @@
+{
+  "skill_name": "zepp-os-settings-storage",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How do I build the settings screen that shows in the Zepp phone app for my Mini Program? What's the entry API and how are inputs created?",
+      "expected_output": "setting/index.js calls AppSettingsPage({ build(props) }); build returns hyperscript components (View, TextInput, Toggle, ...); read/write via props.settingsStorage.",
+      "assertions": [
+        "Names AppSettingsPage({ build(props) }) as the entry",
+        "States UI uses hyperscript component functions (View, TextInput, Toggle, etc.)",
+        "States config is read/written via props.settingsStorage"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I want to save a JS object from the settings screen. What store do I use and what's the catch about value types?",
+      "expected_output": "settingsStorage, but values are strings only — JSON.stringify on write, JSON.parse on read.",
+      "assertions": [
+        "Names settingsStorage",
+        "States values are strings only, requiring JSON.stringify/parse"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "A setting changed in the phone settings UI — how does my watch app find out about it?",
+      "expected_output": "The Side Service listens with settingsStorage.addListener('change', ...) and forwards the value to the device via messaging.",
+      "assertions": [
+        "States the Side Service uses addListener('change', ...)",
+        "States the value is forwarded to the device via messaging",
+        "Notes the Settings App itself is reactive and needs no listener"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Is `settingsStorage` the same thing as on-device `@zos/storage`? Where does each live?",
+      "expected_output": "No — settingsStorage lives on the phone (shared Settings App/Side Service); @zos/storage LocalStorage lives on the watch (device app). They don't auto-sync.",
+      "assertions": [
+        "States settingsStorage lives on the phone, shared by Settings App and Side Service",
+        "States @zos/storage LocalStorage lives on the watch device app",
+        "States they do not auto-sync"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "How do I persist key-value data on the watch itself, and what permission/API_LEVEL does it need?",
+      "expected_output": "@zos/storage LocalStorage (setItem/getItem/removeItem/clear), API_LEVEL >=3.0, permission device:os.local_storage.",
+      "assertions": [
+        "Names @zos/storage LocalStorage with setItem/getItem",
+        "Cites permission device:os.local_storage",
+        "States API_LEVEL >=3.0"
+      ]
+    }
+  ]
+}

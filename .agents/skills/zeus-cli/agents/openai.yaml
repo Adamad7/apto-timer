@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zeus CLI"
+  short_description: "Use Zeus CLI for Zepp OS app workflows."
+  default_prompt: "Use $zeus-cli to build, preview, and install a Zepp OS app."

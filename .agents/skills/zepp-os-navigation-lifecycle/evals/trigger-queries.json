@@ -1,0 +1,22 @@
+[
+  { "query": "How do I navigate from one page to another in my Zepp OS app and pass data along?", "should_trigger": true },
+  { "query": "what lifecycle hooks does Page() have and when do they each fire?", "should_trigger": true },
+  { "query": "how do i programmatically exit / close the app", "should_trigger": true },
+  { "query": "go back to the previous page", "should_trigger": true },
+  { "query": "share state between two pages in my device app", "should_trigger": true },
+  { "query": "make my page scrollable and handle swipe to move between pages", "should_trigger": true },
+  { "query": "run some code when the page becomes visible again — is that onShow?", "should_trigger": true },
+  { "query": "launch a specific page when the app first opens", "should_trigger": true },
+  { "query": "App() vs Page() — where should my global app init code go?", "should_trigger": true },
+  { "query": "pass a selected item id to the detail page when the user taps it", "should_trigger": true },
+  { "query": "handle the physical hardware back button press", "should_trigger": false },
+  { "query": "create the widgets and lay out the UI on the page", "should_trigger": false },
+  { "query": "persist data so it survives between app launches", "should_trigger": false },
+  { "query": "send the selected data to the phone side service", "should_trigger": false },
+  { "query": "wrap onInit in error handling so a crash doesn't fail silently", "should_trigger": false },
+  { "query": "wake and relaunch the app at a scheduled time in the background", "should_trigger": false },
+  { "query": "scroll a list by rotating the digital crown", "should_trigger": false },
+  { "query": "configure my app to target a specific API_LEVEL in app.json", "should_trigger": false },
+  { "query": "build the settings screen in the Zepp phone app", "should_trigger": false },
+  { "query": "read the heart-rate sensor on the watch", "should_trigger": false }
+]

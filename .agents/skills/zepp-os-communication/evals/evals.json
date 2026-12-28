@@ -1,0 +1,53 @@
+{
+  "skill_name": "zepp-os-communication",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "In a Zepp OS app, where do I call `fetch()` to hit an HTTP API — the device app or the side service? Why?",
+      "expected_output": "In the side service — the watch has no direct internet; the device app gets results via messaging.",
+      "assertions": [
+        "States fetch runs only in the side service",
+        "Explains the watch/device app has no direct internet",
+        "Notes the device app receives results via messaging"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "What API does the device app use to send a Bluetooth message to the companion, and what API does the side service use to receive it? What data type can cross?",
+      "expected_output": "Device app uses @zos/ble; side service uses messaging.peerSocket; only ArrayBuffer (binary) crosses.",
+      "assertions": [
+        "States device app uses @zos/ble (send/addListener)",
+        "States side service uses messaging.peerSocket",
+        "States only ArrayBuffer/binary can cross"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "What's the recommended modern way to do request/response between the watch page and the side service (library + method names)?",
+      "expected_output": "@zeppos/zml: device uses BaseApp/BasePage + this.request; side uses BaseSideService + onRequest(req,res) replying res(null,data).",
+      "assertions": [
+        "Recommends @zeppos/zml",
+        "Names device this.request({ method }) via BaseApp/BasePage",
+        "Names side onRequest(req, res) replying with res(null, data)"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "A teammate's device `request()` promise never resolves. What's the likely cause in the side service handler?",
+      "expected_output": "The side onRequest handler never called res(err, data) (or didn't match the method).",
+      "assertions": [
+        "Identifies missing res(err, data) call in onRequest as the cause",
+        "Mentions method mismatch as a possibility"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "After `const res = await fetch(...)`, why might `JSON.parse(res.body)` throw, and how do you guard it?",
+      "expected_output": "On some models res.body is already a JSON string; guard with typeof check before JSON.parse.",
+      "assertions": [
+        "Explains res.body may already be a parsed object on some models / a string on others",
+        "Shows guarding with typeof res.body === 'string' ? JSON.parse(res.body) : res.body"
+      ]
+    }
+  ]
+}

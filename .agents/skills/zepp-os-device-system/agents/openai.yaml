@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Device & System"
+  short_description: "Use Zepp OS device and system APIs."
+  default_prompt: "Use $zepp-os-device-system to read Zepp OS device, display, user, and system information."

@@ -1,0 +1,22 @@
+[
+  { "query": "How do I preview my Zepp OS app in the simulator with the Zeus CLI?", "should_trigger": true },
+  { "query": "build my mini program into a .zab file", "should_trigger": true },
+  { "query": "install my app onto a real watch via QR code", "should_trigger": true },
+  { "query": "how do i log in to the zeus cli?", "should_trigger": true },
+  { "query": "set up the developer bridge so I can debug on a physical device", "should_trigger": true },
+  { "query": "the @zeppos/zeus-cli — how do I create a new project with it?", "should_trigger": true },
+  { "query": "whats the command to compile and package my watchface for distribution?", "should_trigger": true },
+  { "query": "preview my changes live on the simulator while I develop", "should_trigger": true },
+  { "query": "configure the zeus cli settings / config", "should_trigger": true },
+  { "query": "deploy my app to my own watch for testing", "should_trigger": true },
+  { "query": "how should I structure my project — what files go where?", "should_trigger": false },
+  { "query": "debug my running app with logging since there are no breakpoints", "should_trigger": false },
+  { "query": "what fields go in the app.json manifest?", "should_trigger": false },
+  { "query": "send data to the phone app for testing", "should_trigger": false },
+  { "query": "request a runtime permission from the user", "should_trigger": false },
+  { "query": "schedule a background task to run periodically", "should_trigger": false },
+  { "query": "lay out the UI widgets on the screen", "should_trigger": false },
+  { "query": "persist app data to local storage", "should_trigger": false },
+  { "query": "read the heart-rate sensor on the device", "should_trigger": false },
+  { "query": "migrate my 1.0 app to the 2.0 @zos api", "should_trigger": false }
+]

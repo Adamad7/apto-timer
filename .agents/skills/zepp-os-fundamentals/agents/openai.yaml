@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zepp OS Fundamentals"
+  short_description: "Understand Zepp OS contexts and API levels."
+  default_prompt: "Use $zepp-os-fundamentals to explain Zepp OS runtime contexts and API_LEVEL compatibility."

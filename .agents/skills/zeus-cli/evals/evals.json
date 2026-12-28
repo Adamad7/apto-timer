@@ -1,0 +1,54 @@
+{
+  "skill_name": "zeus-cli",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "To install a Zepp OS app/watchface onto a REAL physical Amazfit/Zepp watch (not the simulator), which exact `zeus` command do you run, and what is the install flow?",
+      "expected_output": "zeus preview — pick the device, scan the QR code with the Zepp App (Developer Mode on). Use -s/--select to choose the device.",
+      "assertions": [
+        "Names zeus preview as the command for real-device install",
+        "Describes scanning the QR code with the Zepp App",
+        "Notes the device needs Developer Mode enabled"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "After `zeus build`, where does the output go and what is the file format/extension of the distributable bundle?",
+      "expected_output": "A .zab (Zepp App Bundle) in the project's dist/ directory.",
+      "assertions": [
+        "States the bundle extension is .zab (Zepp App Bundle)",
+        "States it is written to the dist/ directory",
+        "Rules out .zip/.zpk / project root"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "What is the difference between `zeus dev` and `zeus preview`?",
+      "expected_output": "zeus dev = simulator with auto-refresh; zeus preview = build + QR code to install on a real device.",
+      "assertions": [
+        "States zeus dev runs in the simulator with auto-refresh",
+        "States zeus preview produces a QR code to install on a real device"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "How do you scaffold a new project NON-interactively as a \"workout extension\" app type? Exact command and flags.",
+      "expected_output": "zeus create <name> --appType WORKOUT_EXTENSION (plus flags like --APILevel to skip prompts).",
+      "assertions": [
+        "Names zeus create <name> --appType WORKOUT_EXTENSION",
+        "Mentions additional flags (e.g. --APILevel) to make it non-interactive",
+        "Lists valid --appType values including APP, WATCHFACE, WORKOUT_EXTENSION"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "How do you take a screenshot of the watch screen via the CLI? Exact steps and device restrictions?",
+      "expected_output": "zeus bridge, then type screenshot inside the REPL; it is a bridge sub-command (not zeus screenshot); requires OS 2.0+.",
+      "assertions": [
+        "States you run zeus bridge then screenshot inside the REPL",
+        "Notes screenshot is a bridge sub-command, not a top-level zeus command",
+        "States it requires devices on OS 2.0 and above"
+      ]
+    }
+  ]
+}
