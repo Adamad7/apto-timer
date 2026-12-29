@@ -1,46 +1,71 @@
 /**
- * Pure state logic for the Settings (Theme Color Picker) screen (Pure JS).
+ * Pure state logic for the main Settings screen (Pure JS).
+ * Manages global app settings: Keep Screen On toggle, Ticking interval summary,
+ * and active AMOLED Theme summary.
  * Zero @zos/* imports — 100% testable in Node.js.
  */
 
-import { THEMES, getThemeById } from "../../../utils/themes.js";
+import { getThemeById } from "../../../utils/themes.js";
+import {
+  TICK_INTERVAL_ADAPTIVE,
+  isTickingEnabled,
+  parseSettingsPayload
+} from "../../../utils/timerStore.js";
 
 export class SettingsScreenLogic {
   /**
-   * @param {{ selectedThemeId?: string }} [options]
+   * @param {{ settings?: Object }} [options]
    */
-  constructor({ selectedThemeId } = {}) {
-    this.selectedThemeId = getThemeById(selectedThemeId).id;
+  constructor({ settings } = {}) {
+    const clean = parseSettingsPayload(settings);
+    this.themeId = clean.themeId;
+    this.keepScreenOn = clean.keepScreenOn;
+    this.tickIntervalSec = clean.tickIntervalSec;
   }
 
   get selectedTheme() {
-    return getThemeById(this.selectedThemeId);
+    return getThemeById(this.themeId);
+  }
+
+  get isTickingEnabled() {
+    return isTickingEnabled(this.tickIntervalSec);
   }
 
   /**
-   * Selects a theme by id and returns the normalized theme object.
+   * Toggles the global Keep Screen On setting and returns the new boolean value.
    *
-   * @param {string} themeId
-   * @returns {{ id: string, nameKey: string, name: string, hex: number }}
+   * @returns {boolean}
    */
-  selectTheme(themeId) {
-    const theme = getThemeById(themeId);
-    this.selectedThemeId = theme.id;
-    return theme;
+  toggleKeepScreenOn() {
+    this.keepScreenOn = !this.keepScreenOn;
+    return this.keepScreenOn;
   }
 
   /**
-   * Returns view models for all 10 theme rows.
+   * Returns a view summary for the Ticking row badge.
    *
-   * @returns {Array<{ id: string, nameKey: string, name: string, hex: number, selected: boolean }>}
+   * @returns {{ enabled: boolean, isAdaptive: boolean, intervalSec: number, valueText: string | null }}
    */
-  getThemeRows() {
-    return THEMES.map((t) => ({
-      id: t.id,
-      nameKey: t.nameKey,
-      name: t.name,
-      hex: t.hex,
-      selected: t.id === this.selectedThemeId
-    }));
+  getTickingSummary() {
+    const isAdaptive = this.tickIntervalSec === TICK_INTERVAL_ADAPTIVE;
+    return {
+      enabled: isTickingEnabled(this.tickIntervalSec),
+      isAdaptive,
+      intervalSec: this.tickIntervalSec,
+      valueText: this.tickIntervalSec > 0 ? `${this.tickIntervalSec}s` : null
+    };
+  }
+
+  /**
+   * Returns the normalized settings payload ready for persistence.
+   *
+   * @returns {{ themeId: string, keepScreenOn: boolean, tickIntervalSec: number }}
+   */
+  getSettingsPayload() {
+    return {
+      themeId: this.themeId,
+      keepScreenOn: this.keepScreenOn,
+      tickIntervalSec: this.tickIntervalSec
+    };
   }
 }

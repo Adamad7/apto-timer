@@ -17,10 +17,19 @@ msgid "editor_edit_title"
 msgstr "Edytuj timer"
 
 msgid "opt_keep_screen_on"
-msgstr "Ekran wł."
+msgstr "Blokada ekranu"
 
 msgid "opt_ticking"
 msgstr "Tykanie"
+
+msgid "opt_off"
+msgstr "Wył."
+
+msgid "opt_ticking_off"
+msgstr "Wyłączone"
+
+msgid "opt_ticking_adaptive"
+msgstr "Adaptacyjny"
 
 msgid "timer_paused"
 msgstr "Wstrzymany"
@@ -29,7 +38,16 @@ msgid "timer_done"
 msgstr "Koniec czasu"
 
 msgid "settings_title"
+msgstr "Ustawienia"
+
+msgid "settings_theme"
+msgstr "Motyw"
+
+msgid "settings_theme_title"
 msgstr "Kolor motywu"
+
+msgid "settings_ticking_title"
+msgstr "Tykanie"
 
 msgid "theme_cyan"
 msgstr "Cyjan"

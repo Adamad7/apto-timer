@@ -7,7 +7,9 @@ import { DEFAULT_THEME_ID, getThemeById } from "./themes.js";
 
 export const MAX_TIMERS = 20;
 export const MAX_DURATION_SEC = 23 * 3600 + 59 * 60 + 59; // 23:59:59
+export const TICK_INTERVAL_ADAPTIVE = -1;
 export const ALLOWED_TICK_INTERVALS = Object.freeze([1, 5, 10, 15, 30, 60]);
+export const ALARM_FOREGROUND_GRACE_SEC = 1;
 
 export const SESSION_STATE = Object.freeze({
   RUNNING: "RUNNING",
@@ -15,14 +17,47 @@ export const SESSION_STATE = Object.freeze({
 });
 
 /**
- * Sanitizes tickIntervalSec so it is strictly 0 (disabled) or one of ALLOWED_TICK_INTERVALS.
- * Never returns null or undefined.
+ * Computes the @zos/alarm delay in whole seconds with a small grace buffer so
+ * foreground countdown loops always reach 0 and cancel the alarm first (preventing
+ * early RTC wakeups and duplicate Timer pages on the navigation stack), while
+ * still waking the watch promptly when the screen is off or the app is closed.
+ *
+ * @param {number} remainingMs
+ * @returns {number}
+ */
+export function computeAlarmDelaySec(remainingMs) {
+  if (typeof remainingMs !== "number" || !Number.isFinite(remainingMs) || remainingMs <= 0) {
+    return 0;
+  }
+  return Math.ceil(remainingMs / 1000) + ALARM_FOREGROUND_GRACE_SEC;
+}
+
+/**
+ * Returns true if the given ticking setting enables ticking (adaptive or a fixed interval).
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isTickingEnabled(value) {
+  const clean = sanitizeTickInterval(value);
+  return clean === TICK_INTERVAL_ADAPTIVE || clean > 0;
+}
+
+/**
+ * Sanitizes tickIntervalSec so it is strictly 0 (disabled), TICK_INTERVAL_ADAPTIVE (-1),
+ * or one of ALLOWED_TICK_INTERVALS. Never returns null or undefined.
  *
  * @param {unknown} value
  * @returns {number}
  */
 export function sanitizeTickInterval(value) {
+  if (value === "adaptive" || value === TICK_INTERVAL_ADAPTIVE) {
+    return TICK_INTERVAL_ADAPTIVE;
+  }
   const num = Number(value);
+  if (num === TICK_INTERVAL_ADAPTIVE) {
+    return TICK_INTERVAL_ADAPTIVE;
+  }
   if (ALLOWED_TICK_INTERVALS.includes(num)) {
     return num;
   }
@@ -55,22 +90,16 @@ export function createDefaultTimers(nowMs = Date.now()) {
     {
       id: "preset-30s",
       durationSec: 30,
-      keepScreenOn: false,
-      tickIntervalSec: 0,
       lastUsedAt: base + 3
     },
     {
       id: "preset-1m",
       durationSec: 60,
-      keepScreenOn: false,
-      tickIntervalSec: 0,
       lastUsedAt: base + 2
     },
     {
       id: "preset-5m",
       durationSec: 300,
-      keepScreenOn: false,
-      tickIntervalSec: 0,
       lastUsedAt: base + 1
     }
   ];
@@ -78,6 +107,7 @@ export function createDefaultTimers(nowMs = Date.now()) {
 
 /**
  * Validates and normalizes a raw timer record. Returns null if invalid.
+ * Ignores any legacy per-timer keepScreenOn/tickIntervalSec properties.
  *
  * @param {unknown} raw
  * @param {number} [fallbackNowMs=Date.now()]
@@ -101,8 +131,6 @@ export function sanitizeTimer(raw, fallbackNowMs = Date.now()) {
   return {
     id,
     durationSec,
-    keepScreenOn: Boolean(raw.keepScreenOn),
-    tickIntervalSec: sanitizeTickInterval(raw.tickIntervalSec),
     lastUsedAt
   };
 }
@@ -184,7 +212,7 @@ export function generateTimerId(existingTimers = [], nowMs = Date.now()) {
  * Adds a new timer while enforcing MAX_TIMERS (20) and valid duration.
  *
  * @param {Array<Object>} timers
- * @param {{ durationSec: number, keepScreenOn?: boolean, tickIntervalSec?: number, id?: string }} input
+ * @param {{ durationSec: number, id?: string }} input
  * @param {number} [nowMs=Date.now()]
  * @returns {{ ok: boolean, timers: Array<Object>, timer: Object|null, error: string|null }}
  */
@@ -207,8 +235,6 @@ export function addTimer(timers, input, nowMs = Date.now()) {
   const timer = {
     id,
     durationSec,
-    keepScreenOn: Boolean(input?.keepScreenOn),
-    tickIntervalSec: sanitizeTickInterval(input?.tickIntervalSec),
     lastUsedAt: Math.floor(nowMs)
   };
 
@@ -225,7 +251,7 @@ export function addTimer(timers, input, nowMs = Date.now()) {
  *
  * @param {Array<Object>} timers
  * @param {string} timerId
- * @param {{ durationSec?: number, keepScreenOn?: boolean, tickIntervalSec?: number }} patch
+ * @param {{ durationSec?: number }} patch
  * @returns {{ ok: boolean, timers: Array<Object>, timer: Object|null, error: string|null }}
  */
 export function updateTimer(timers, timerId, patch) {
@@ -246,16 +272,9 @@ export function updateTimer(timers, timerId, patch) {
   }
 
   const updated = {
-    ...prev,
+    id: prev.id,
     durationSec: nextDuration,
-    keepScreenOn:
-      patch && patch.keepScreenOn !== undefined
-        ? Boolean(patch.keepScreenOn)
-        : prev.keepScreenOn,
-    tickIntervalSec:
-      patch && patch.tickIntervalSec !== undefined
-        ? sanitizeTickInterval(patch.tickIntervalSec)
-        : prev.tickIntervalSec
+    lastUsedAt: prev.lastUsedAt
   };
 
   const nextList = list.map((t, idx) => (idx === index ? updated : t));
@@ -456,26 +475,43 @@ export function findDueFinishedSessions(sessionsMap, nowMs = Date.now()) {
 }
 
 /**
- * Parses persisted settings payload, falling back to default Cyan theme.
+ * Returns default global application settings.
+ *
+ * @returns {{ themeId: string, keepScreenOn: boolean, tickIntervalSec: number }}
+ */
+export function createDefaultSettings() {
+  return {
+    themeId: DEFAULT_THEME_ID,
+    keepScreenOn: false,
+    tickIntervalSec: 0
+  };
+}
+
+/**
+ * Parses persisted global app settings payload, falling back to safe defaults.
  *
  * @param {string|Object|null|undefined} rawPayload
- * @returns {{ themeId: string }}
+ * @returns {{ themeId: string, keepScreenOn: boolean, tickIntervalSec: number }}
  */
 export function parseSettingsPayload(rawPayload) {
   if (!rawPayload) {
-    return { themeId: DEFAULT_THEME_ID };
+    return createDefaultSettings();
   }
   let parsed = rawPayload;
   if (typeof rawPayload === "string") {
     try {
       parsed = JSON.parse(rawPayload);
     } catch {
-      return { themeId: DEFAULT_THEME_ID };
+      return createDefaultSettings();
     }
   }
   if (!parsed || typeof parsed !== "object") {
-    return { themeId: DEFAULT_THEME_ID };
+    return createDefaultSettings();
   }
   const theme = getThemeById(parsed.themeId);
-  return { themeId: theme.id };
+  return {
+    themeId: theme.id,
+    keepScreenOn: Boolean(parsed.keepScreenOn),
+    tickIntervalSec: sanitizeTickInterval(parsed.tickIntervalSec)
+  };
 }

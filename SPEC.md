@@ -8,19 +8,29 @@
 
 ---
 
-## 2. Data Model (Single Timer Schema)
+## 2. Data Model
+### Single Timer Schema
 ```json
 {
   "id": "uuid-or-timestamp",
   "durationSec": 300,
-  "keepScreenOn": true,
-  "tickIntervalSec": 10,
   "lastUsedAt": 1735332540000
 }
 ```
-- `tickIntervalSec`: `0` indicates ticking is disabled (no `null` values). Allowed values when enabled: `1`, `5`, `10`, `15`, `30`, `60`.
 - **Initial state (first launch):** 3 predefined timers: `30s` (`0:30`), `1m` (`1:00`), `5m` (`5:00`).
 - **Limit:** maximum of **20 saved timers**.
+
+### Global App Settings Schema
+```json
+{
+  "themeId": "cyan",
+  "keepScreenOn": false,
+  "tickIntervalSec": 0
+}
+```
+- `keepScreenOn`: `boolean` — global screen wake-lock setting applied while viewing an active timer screen.
+- `tickIntervalSec`: `0` indicates ticking is disabled (no `null` values). Allowed values when enabled: `-1` (**Adaptive** mode — ticks at half of remaining time down to a 1-second minimum interval) or fixed intervals `1`, `5`, `10`, `15`, `30`, `60` seconds.
+- `themeId`: active accent theme id from the 10-color AMOLED palette (default `"cyan"`).
 
 ---
 
@@ -28,8 +38,8 @@
 - First view displayed immediately upon launching the app.
 - **Vertical layout (scrollable list):**
   - **Top (above the most recently used timer):** two buttons side by side:
-    1. **Add timer** — plus (`+`) icon, filled with a prominent accent color (from the active theme). Disabled / inactive once the 20-timer limit is reached.
-    2. **Settings** — gear icon, standard/neutral color.
+    1. **Settings** (left) — gear icon, standard/neutral color.
+    2. **Add timer** (right) — plus (`+`) icon, filled with a prominent accent color (from the active theme). Disabled / inactive once the 20-timer limit is reached.
   - **Center (default / first position):** most recently used timer.
   - **Bottom (below it):** remaining saved timers.
 - **Empty list:** when all timers are deleted, display an empty state with an icon indicating no timers.
@@ -42,10 +52,6 @@
     - minutes and seconds: e.g., `30:00`
     - hours, minutes, and seconds: e.g., `3:00:00`
 - **Sorting:** descending by `lastUsedAt` (most recently used / launched timer is always first).
-- **Feature indicators on list items:**
-  - Icons for enabled options: **keep screen on** and **ticking (interval vibrations)**.
-  - Icons must be identical to those on the timer creation screen.
-  - If a feature is disabled, its icon is not displayed.
 - **Running timers and interactions:**
   - A single tap on an **inactive** timer immediately starts it and opens its countdown screen.
   - Active timers on the list show a real-time decreasing countdown.
@@ -61,50 +67,54 @@
 ---
 
 ## 4. Add / Edit Timer Screen
-- Opens as a separate page after tapping `+` on the home screen (create mode) or **Edit** in the overlay (edit mode — pre-filled with the selected timer's values).
+- Opens as a separate page after tapping `+` on the home screen (create mode) or **Edit** in the overlay (edit mode — pre-filled with the selected timer's duration).
 - **Vertical layout on the 480×480 round screen:**
-  1. **Top (above time pickers):** larger **Keep screen on** pill with icon, short label, and animated ON/OFF switch.
-  2. **Center (`y = 240`):** larger **time selection** columns dead-centered on the screen:
+  1. **Top:** screen title (`New Timer` / `Edit Timer`).
+  2. **Center:** spacious **time selection** columns centered on the screen:
      - Three separate columns/fields: **hours** (`0–23`), **minutes** (`0–59`), **seconds** (`0–59`).
      - Maximum allowed duration: **23:59:59**.
-     - Controlled vertical touch scrolling, tap stepping, and degree-accumulated digital crown scrolling (1 physical crown unit = 1 step) with ultra-light, rate-limited haptic ticks.
+     - Controlled vertical touch scrolling, tap stepping, and degree-accumulated digital crown scrolling (1 physical crown unit = 1 step; clockwise increments `+1`, counterclockwise decrements `-1`) with crisp, rate-limited physical-detent haptics on number changes.
      - **Looped scrolling** (e.g., scrolling down from `0` minutes wraps to `59`).
-  3. **Below time pickers:** larger **Ticking** pill with icon, short label, animated ON/OFF switch, and a dedicated **smoothly animated horizontal X-axis interval carousel** (`1`, `5`, `10`, `15`, `30`, `60` seconds).
-  4. **Bottom (filling the entire bottom area of the screen):** two large side-by-side icon-only buttons (no text labels):
+  3. **Bottom (filling the bottom cap of the screen):** two large side-by-side icon-only buttons with enlarged icons (48×48 px, no text labels):
      - **Cancel** (X icon) — closes the screen without saving changes.
      - **OK** (checkmark icon) — saves the new or updated timer. Disabled when the selected time is `0:00:00`.
 
 ---
 
 ## 5. Active Timer Screen
-- **Outer ring:** solid arc around the entire screen (480×480 px), initially full (360°), smoothly shrinking as time elapses.
-- **Top of circle:** simple current time indicator (small text, format matching watch settings).
+- **Outer ring:** solid arc around the entire screen (480×480 px), initially full (360°), smoothly shrinking at ~60 FPS as time elapses.
+- **Top of circle:** clear, enlarged current time indicator (format matching watch settings).
 - **Center:**
-  - Large countdown display with a smooth, satisfying digit-change animation.
+  - Enlarged countdown display (up to `104 px`) updating directly without digit animation.
   - Small text below the main countdown showing the original duration, formatted without leading zeros (e.g., `0:30`, `5:00`, `3:00:00`).
-- **Bottom of circle:** two buttons side by side:
-  1. **Cancel** — stops and resets the timer, then automatically navigates back to the timer list.
-  2. **Pause / Resume** — pauses or resumes the countdown without losing remaining time (icon/label changes based on state).
-- **Keep screen on:**
-  - Active **only** when the user is directly on the screen of a timer with this option enabled.
+- **Bottom of circle:** two enlarged buttons (`152×98 px`, `48×48 px` icons) side by side:
+  1. **Cancel** (distinct gray pill background) — stops and resets the timer, then automatically navigates back to the timer list.
+  2. **Pause / Resume / Restart** — pauses or resumes the countdown without losing remaining time while counting down; once the timer finishes (`remainingMs <= 0`), transforms into a **Restart** button (with a horizontally mirrored counter-clockwise arrow pointing left) that immediately restarts the countdown from the full original duration.
+- **Keep screen on (global setting):**
+  - Active **only** when the user is directly on an active timer screen and the global **Keep screen on** setting is enabled.
   - When active, the normal timer screen remains visible continuously (no dedicated AOD view).
-  - On all other screens and for timers without this option, screen timeout is not blocked.
-- **Ticking (interval vibrations):**
-  - Active **only** when the user is directly on that timer's screen (and the timer is actively counting down).
+  - On all other screens, or when the global setting is disabled, screen timeout is not blocked.
+- **Ticking (global interval / adaptive vibrations):**
+  - Active **only** when the user is directly on an active timer screen, the timer is actively counting down (`remainingMs > 0`), and the global ticking mode is enabled (`tickIntervalSec !== 0`).
+  - In **Adaptive** mode (`tickIntervalSec === -1`), ticks fire at half of the remaining time (`T/2, T/4, T/8, ...`), capped at a minimum 1-second interval (stopping once the next halving falls below 1 second — e.g. for a 1-minute timer: 30s, 15s, 7.5s, 3.75s, 1.875s, and no ticking below that).
 - **Background operation and exiting the app:**
   - Leaving the timer screen without canceling does not stop the countdown — the timer keeps running in the background and moves to the top of the list with a live countdown and shrinking background.
   - Timers continue running in the background **even after the app is completely closed** (countdown state should be restored using a saved timestamp / Zepp OS system alarm).
 - **Countdown completion:**
   - When any timer finishes (including in the background or after exiting the app), the app brings the user to that timer's screen.
-  - Triggers **3 distinct vibrations** in sequence.
-  - After reaching zero, the timer continues counting into **negative values** (e.g., `-0:05`) until the **Cancel** button is pressed.
+  - Triggers **3 quick, crisp single vibrations** in sequence separated by clean pauses (~150–180 ms, no overlap).
+  - After reaching zero, the timer continues counting into **negative values** (e.g., `-0:05`) until **Cancel** or **Restart** is pressed.
 
 ---
 
-## 6. Settings Screen
+## 6. Settings Screen & Sub-Screens
 - **App background:** pure black (`0x000000` / `#000000`) — optimal for the Amazfit Balance AMOLED display.
-- Allows changing the app theme (accent) color to one of **10 predefined colors**.
-- The selected color is persisted in storage and applied to the add-timer button, active countdown arc, and other accent elements.
+- **Main Settings screen** displays **3 buttons** with large, legible typography and a single medium-strong haptic confirmation on switch/option changes (soft haptic taps are used for general navigation/actions):
+  1. **Keep screen on** — global ON/OFF toggle switch (persisted in storage).
+  2. **Ticking** — displays current selection (`Off`, `Adaptive`, or `<N>s`) and navigates to a scrollable **Ticking Interval Selection** screen listing `Off` (`0`), `Adaptive` (`-1`, first in the interval list), and all allowed fixed intervals (`1`, `5`, `10`, `15`, `30`, `60` seconds).
+  3. **Theme** — displays the active accent color swatch and navigates to a scrollable **Theme Color Selection** screen listing all **10 predefined colors**.
+- **Bottom Back Button on every Settings screen:** all three Settings screens (Main Settings, Ticking Selection, Theme Selection) include a fixed full-width **Back** button filling the entire bottom cap of the 480×480 round screen (`y = 382..480`), allowing one-tap navigation back without requiring a swipe gesture.
+- All settings are persisted in storage; the selected accent color is applied to the add-timer button, active countdown arc, switches, and other accent elements.
 
 ### Predefined 10-Color Theme Palette (for Black AMOLED Background)
 

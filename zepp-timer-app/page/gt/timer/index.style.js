@@ -16,8 +16,8 @@ export const TIMER_COLORS = {
   TEXT_CLOCK: 0xaaaaaa,
   TEXT_ORIGINAL: 0x8e8e93,
   OVERDUE_RED: 0xff5252,
-  BTN_CANCEL_BG: 0x26262a,
-  BTN_CANCEL_PRESS: 0x3a3a40,
+  BTN_CANCEL_BG: 0x4a4a52,
+  BTN_CANCEL_PRESS: 0x62626c,
   BTN_PAUSE_BG: 0x2a2a30
 };
 
@@ -32,46 +32,56 @@ export const RING_STYLE = {
   end_angle: 270
 };
 
-export const TIMER_LAYOUT = {
-  CLOCK_X: px(110),
-  CLOCK_Y: px(46),
-  CLOCK_W: px(260),
-  CLOCK_H: px(34),
-  CLOCK_SIZE: px(24),
+export const RING_CANVAS_GEOMETRY = {
+  CX: CENTER_X,
+  CY: CENTER_Y,
+  INNER_R: px(223),
+  OUTER_R: px(237),
+  ERASE_INNER_R: px(220),
+  ERASE_OUTER_R: px(240)
+};
 
-  COUNTDOWN_X: px(36),
-  COUNTDOWN_BASE_Y: px(152),
-  COUNTDOWN_W: px(408),
-  COUNTDOWN_H: px(92),
+export const TIMER_LAYOUT = {
+  CLOCK_X: px(90),
+  CLOCK_Y: px(38),
+  CLOCK_W: px(300),
+  CLOCK_H: px(44),
+  CLOCK_SIZE: px(34),
+
+  COUNTDOWN_X: px(22),
+  COUNTDOWN_BASE_Y: px(122),
+  COUNTDOWN_W: px(436),
+  COUNTDOWN_H: px(114),
 
   ORIGINAL_X: px(90),
-  ORIGINAL_Y: px(248),
+  ORIGINAL_Y: px(238),
   ORIGINAL_W: px(300),
   ORIGINAL_H: px(34),
   ORIGINAL_SIZE: px(26),
 
   STATUS_X: px(100),
-  STATUS_Y: px(284),
+  STATUS_Y: px(272),
   STATUS_W: px(280),
   STATUS_H: px(28),
   STATUS_SIZE: px(20),
 
-  // Two bottom action buttons side by side: Cancel | Pause/Resume
-  BTN_Y: px(332),
-  BTN_W: px(124),
-  BTN_H: px(76),
-  BTN_RADIUS: px(38),
-  CANCEL_X: px(104),
-  TOGGLE_X: px(252),
-  BTN_ICON_SIZE: px(32)
+  // Two enlarged bottom action buttons side by side: Cancel | Pause/Resume/Restart
+  BTN_Y: px(312),
+  BTN_W: px(152),
+  BTN_H: px(98),
+  BTN_RADIUS: px(49),
+  CANCEL_X: px(80),
+  TOGGLE_X: px(248),
+  BTN_ICON_SIZE: px(48)
 };
 
 export function getCountdownTextSize(formattedTime) {
-  if (typeof formattedTime !== "string") return px(74);
-  if (formattedTime.length >= 8) return px(54); // e.g. -23:59:59
-  if (formattedTime.length >= 7) return px(60); // e.g. 23:59:59 or -1:00:00
-  if (formattedTime.length >= 6) return px(66); // e.g. -10:00
-  return px(76); // e.g. 0:30, 5:00, -0:05
+  if (typeof formattedTime !== "string") return px(98);
+  if (formattedTime.length >= 8) return px(64); // e.g. 23:59:59, -1:00:00, -23:59:59
+  if (formattedTime.length >= 7) return px(74); // e.g. 1:00:00
+  if (formattedTime.length >= 6) return px(84); // e.g. -10:00
+  if (formattedTime.length >= 5) return px(98); // e.g. 12:34, -0:05
+  return px(104); // e.g. 0:30, 5:00
 }
 
 export const CENTER_ALIGN = {

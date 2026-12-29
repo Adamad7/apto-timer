@@ -1,7 +1,7 @@
 /**
- * Lifecycle error-capture wrappers for Zepp OS App() and Page().
- * Zepp OS swallows errors thrown inside lifecycle hooks and truncates single-line stacks;
- * these wrappers catch and log stack traces line-by-line (per zepp-os-best-practices).
+ * Lifecycle error-capture helpers for Zepp OS App() and Page() configs.
+ * Always pass the returned object directly to top-level App(...) / Page(...) in entry files
+ * so the Zepp OS bundler/runtime registers the app and pages properly.
  */
 import { log as Logger } from "@zos/utils";
 
@@ -35,10 +35,10 @@ function wrapHooks(config, scope, hookNames) {
   return wrapped;
 }
 
-export function SafeApp(config) {
-  return App(wrapHooks(config, "App", ["onCreate", "onDestroy"]));
+export function wrapAppLifecycle(config) {
+  return wrapHooks(config, "App", ["onCreate", "onDestroy"]);
 }
 
-export function SafePage(name, config) {
-  return Page(wrapHooks(config, name || "Page", ["onInit", "build", "onDestroy"]));
+export function wrapPageLifecycle(name, config) {
+  return wrapHooks(config, name || "Page", ["onInit", "build", "onDestroy"]);
 }

@@ -1,28 +1,34 @@
 /**
  * Active Timer Screen controller for Zepp OS 3.0.
  * Features:
- *  - Full-screen 480x480 solid 360° outer arc shrinking smoothly at ~30 FPS (33ms)
+ *  - Full-screen 480x480 solid 360° outer arc shrinking smoothly at ~60 FPS (16ms)
  *  - Top current time indicator adapting to system 12h / 24h watch settings
- *  - Large center countdown with smooth digit-change animation & original duration subtitle
- *  - Bottom Cancel (stop/reset & return) + Pause/Resume buttons
- *  - Keep Screen On active ONLY while on this screen and timer.keepScreenOn === true
+ *  - Large center countdown updating cleanly without digit animation + original duration subtitle
+ *  - Bottom Cancel (gray pill; stop/reset & return) + Pause/Resume (transforms into Restart on completion)
+ *  - Keep Screen On active ONLY while on this screen and global settings.keepScreenOn === true
  *  - Gentle interval ticking active ONLY while on this screen and actively counting down
- *  - 3 distinct finish vibrations & negative overdue counting (-0:05) until Cancel is pressed
+ *  - 3 strong finish vibrations & negative overdue counting (-0:05) until Cancel or Restart is pressed
  *  - Background continuity when leaving without canceling
  */
 import * as hmUI from "@zos/ui";
 import { back, replace } from "@zos/router";
 import { setScrollLock } from "@zos/page";
+import { onGesture, offGesture, GESTURE_RIGHT } from "@zos/interaction";
 import { getText } from "@zos/i18n";
 import { log as Logger } from "@zos/utils";
 
-import { SafePage } from "../../../services/safeLifecycle.js";
+import { wrapPageLifecycle } from "../../../services/safeLifecycle.js";
 
-import { ActiveTimerLogic } from "./index.class.js";
+import {
+  ActiveTimerLogic,
+  resolveTimerEntryAction,
+  resolveTimerExitNavigation
+} from "./index.class.js";
 import {
   SCREEN_SIZE,
   TIMER_COLORS,
   RING_STYLE,
+  RING_CANVAS_GEOMETRY,
   TIMER_LAYOUT,
   CENTER_ALIGN,
   getCountdownTextSize
@@ -37,26 +43,41 @@ import {
 } from "../../../services/display.js";
 import { clockService } from "../../../services/clock.js";
 import { parseRouteParams, consumeAppAlarmParam } from "../../../services/appState.js";
-import { isLightColor, dimColor, blendColors } from "../../../utils/themes.js";
+import { isLightColor, dimColor, getThemeById } from "../../../utils/themes.js";
+import {
+  DEFAULT_START_ANGLE,
+  DEFAULT_SWEEP_ANGLE,
+  RING_SEGMENT_MAX_DEG,
+  RING_SUBPIXEL_STEP_DEG,
+  splitArcSegments,
+  fillRingQuadPoints,
+  planIncrementalRingUpdate
+} from "../../../utils/timerEngine.js";
 
 const logger = Logger.getLogger("apto-timer-page");
 
-const FRAME_INTERVAL_MS = 33; // ~30 FPS smooth arc & digit animation
+const FRAME_INTERVAL_MS = 16; // ~60 FPS smooth outer arc updates
+const ARC_ANGLE_EPSILON = RING_SUBPIXEL_STEP_DEG;
 const CLOCK_CHECK_INTERVAL_MS = 1000;
-const BG_CHECK_INTERVAL_MS = 500;
+const BG_CHECK_INTERVAL_MS = 1000;
+const RING_MAX_ANGLE = DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE;
 
-SafePage("TimerPage", {
+Page(wrapPageLifecycle("TimerPage", {
   state: {
     params: {},
     timerId: null,
     launchedFromAlarm: false,
+    returnToHome: false,
+    gestureActive: false,
     theme: null,
     logic: null,
     frameTimer: null,
     keepScreenActive: false,
     navigating: false,
 
-    // Widget refs (mutated via setProperty, never recreated in animation loop)
+    // Widget refs (mutated via setProperty / canvas draw, never recreated in animation loop)
+    ringCanvas: null,
+    quadBuf: null,
     bgArc: null,
     progressArc: null,
     clockText: null,
@@ -67,27 +88,28 @@ SafePage("TimerPage", {
     toggleIcon: null,
 
     // Cached values to avoid redundant setProperty calls
+    hasOtherRunning: false,
     lastClockStr: "",
     lastClockCheckMs: 0,
     lastBgCheckMs: 0,
     lastCountdownStr: "",
-    lastCountdownY: TIMER_LAYOUT.COUNTDOWN_BASE_Y,
     lastCountdownColor: TIMER_COLORS.TEXT_PRIMARY,
     lastEndAngle: 270,
-    lastOverdueVisual: false
+    lastOverdueVisual: false,
+    lastSecondaryAction: "pause"
   },
 
   onInit(rawParams) {
     let parsed = parseRouteParams(rawParams);
-    if (!parsed.timerId) {
-      const appWake = consumeAppAlarmParam();
-      if (appWake && appWake.timerId) {
-        parsed = appWake;
-      }
+    const appWake = consumeAppAlarmParam();
+    if (!parsed.timerId && appWake && appWake.timerId) {
+      parsed = appWake;
     }
     this.state.params = parsed;
     this.state.timerId = parsed.timerId || null;
     this.state.launchedFromAlarm = Boolean(parsed.fromAlarm);
+    this.state.returnToHome = Boolean(parsed.returnToHome || parsed.fromAlarm);
+    this.state.gestureActive = false;
     this.state.keepScreenActive = false;
     this.state.navigating = false;
     this.state.lastClockCheckMs = 0;
@@ -96,25 +118,23 @@ SafePage("TimerPage", {
 
   build() {
     const nowMs = Date.now();
-    this.state.theme = storage.getActiveTheme();
+    const settings = storage.loadSettings();
+    this.state.theme = getThemeById(settings.themeId);
 
     const timerDef = this.state.timerId
       ? timerManager.getTimerById(this.state.timerId, nowMs)
       : null;
 
-    if (!timerDef) {
-      logger.warn("Timer not found, returning to Home");
-      this.navigateToHome();
-      return;
-    }
-
-    let session = timerManager.getSession(timerDef.id);
-    if (!session) {
-      const started = timerManager.startTimer(timerDef.id, nowMs);
-      session = started ? started.session : null;
-    }
-
-    if (!session) {
+    let session = timerDef ? timerManager.getSession(timerDef.id) : null;
+    const entry = resolveTimerEntryAction({
+      timerDef,
+      session,
+      launchedFromAlarm: this.state.launchedFromAlarm,
+      returnToHome: this.state.returnToHome
+    });
+    if (entry.action !== "render") {
+      logger.warn("Timer missing or no active session, returning to Home without restarting");
+      this.state.navigating = true;
       this.navigateToHome();
       return;
     }
@@ -129,9 +149,12 @@ SafePage("TimerPage", {
     this.state.logic = new ActiveTimerLogic({
       timer: timerDef,
       session,
+      settings,
       nowMs,
       pendingFinishAlert
     });
+    this.state.hasOtherRunning = timerManager.hasOtherRunningSessions(timerDef.id);
+    clockService.refreshFormat();
 
     try {
       setScrollLock({ lock: true });
@@ -139,7 +162,7 @@ SafePage("TimerPage", {
       logger.warn("setScrollLock error:", e);
     }
 
-    // Keep screen on ONLY while viewing a timer with keepScreenOn === true
+    // Keep screen on ONLY while viewing an active timer and global keepScreenOn === true
     if (this.state.logic.keepScreenOn) {
       enableKeepScreenOn();
       this.state.keepScreenActive = true;
@@ -154,6 +177,10 @@ SafePage("TimerPage", {
     if (initialSnapshot.shouldFinishVibrate) {
       timerManager.markAlarmFired(this.state.timerId);
       haptic.finishSequence();
+    }
+
+    if (this.state.returnToHome) {
+      this.bindBackGesture();
     }
 
     this.startFrameLoop();
@@ -171,22 +198,57 @@ SafePage("TimerPage", {
       color: TIMER_COLORS.BG
     });
 
-    // Outer background track ring (480x480, centered at 240, 240)
-    this.state.bgArc = hmUI.createWidget(hmUI.widget.ARC, {
-      ...RING_STYLE,
-      color: snapshot.isOverdue ? TIMER_COLORS.OVERDUE_RED : TIMER_COLORS.TRACK_ARC
-    });
+    // Sub-pixel outer ring rendered on CANVAS (avoids 1-degree / 4px jumps on long timers)
+    this.state.ringCanvas = null;
+    this.state.bgArc = null;
+    this.state.progressArc = null;
+    this.state.quadBuf = [
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 }
+    ];
 
-    // Outer solid progress ring smoothly shrinking from 360° -> 0°
-    this.state.progressArc = hmUI.createWidget(hmUI.widget.ARC, {
-      ...RING_STYLE,
-      end_angle: snapshot.endAngle,
-      color: accentHex
-    });
+    if (hmUI.widget && hmUI.widget.CANVAS !== undefined) {
+      try {
+        const canvas = hmUI.createWidget(hmUI.widget.CANVAS, {
+          x: 0,
+          y: 0,
+          w: SCREEN_SIZE,
+          h: SCREEN_SIZE
+        });
+        if (canvas && typeof canvas.drawPoly === "function") {
+          if (typeof canvas.setEnable === "function") {
+            canvas.setEnable(false);
+          }
+          this.state.ringCanvas = canvas;
+        }
+      } catch (e) {
+        logger.warn("CANVAS ring fallback to ARC:", e);
+        this.state.ringCanvas = null;
+      }
+    }
+
     this.state.lastEndAngle = snapshot.endAngle;
     this.state.lastOverdueVisual = snapshot.isOverdue;
-    if (snapshot.isOverdue) {
-      this.state.progressArc.setProperty(hmUI.prop.VISIBLE, false);
+
+    if (this.state.ringCanvas) {
+      this.renderFullCanvasRing(snapshot.endAngle, snapshot.isOverdue);
+    } else {
+      // Fallback: native ARC widgets
+      this.state.bgArc = hmUI.createWidget(hmUI.widget.ARC, {
+        ...RING_STYLE,
+        color: snapshot.isOverdue ? TIMER_COLORS.OVERDUE_RED : TIMER_COLORS.TRACK_ARC
+      });
+      this.state.progressArc = hmUI.createWidget(hmUI.widget.ARC, {
+        ...RING_STYLE,
+        end_angle: snapshot.endAngle,
+        color: accentHex
+      });
+      if (snapshot.isOverdue) {
+        this.state.progressArc.setProperty(hmUI.prop.VISIBLE, false);
+      }
     }
 
     // Top current time indicator (system 12h / 24h)
@@ -204,10 +266,9 @@ SafePage("TimerPage", {
       ...CENTER_ALIGN
     });
 
-    // Center large countdown display
+    // Center large countdown display (direct updates without digit animation)
     const initColor = snapshot.isOverdue ? TIMER_COLORS.OVERDUE_RED : TIMER_COLORS.TEXT_PRIMARY;
     this.state.lastCountdownStr = snapshot.formattedTime;
-    this.state.lastCountdownY = TIMER_LAYOUT.COUNTDOWN_BASE_Y;
     this.state.lastCountdownColor = initColor;
     this.state.countdownText = hmUI.createWidget(hmUI.widget.TEXT, {
       x: TIMER_LAYOUT.COUNTDOWN_X,
@@ -264,7 +325,7 @@ SafePage("TimerPage", {
     const cancelIcon = hmUI.createWidget(hmUI.widget.IMG, {
       x: TIMER_LAYOUT.CANCEL_X + iconOffsetX,
       y: TIMER_LAYOUT.BTN_Y + iconOffsetY,
-      src: "image/ic_close.png"
+      src: "image/ic_close_lg.png"
     });
     if (typeof cancelIcon.setEnable === "function") cancelIcon.setEnable(false);
 
@@ -277,14 +338,15 @@ SafePage("TimerPage", {
       normal_color: accentHex,
       press_color: dimColor(accentHex, 0.72),
       click_func: () => {
-        this.handlePauseResume();
+        this.handleSecondaryAction();
       }
     });
 
+    this.state.lastSecondaryAction = snapshot.secondaryAction;
     this.state.toggleIcon = hmUI.createWidget(hmUI.widget.IMG, {
       x: TIMER_LAYOUT.TOGGLE_X + iconOffsetX,
       y: TIMER_LAYOUT.BTN_Y + iconOffsetY,
-      src: this.getToggleIconSrc(snapshot.isRunning)
+      src: this.getSecondaryIconSrc(snapshot.secondaryAction)
     });
     if (typeof this.state.toggleIcon.setEnable === "function") {
       this.state.toggleIcon.setEnable(false);
@@ -297,12 +359,27 @@ SafePage("TimerPage", {
     return "";
   },
 
-  getToggleIconSrc(isRunning) {
+  getSecondaryIconSrc(action) {
     const lightAccent = isLightColor(this.state.theme.hex);
-    if (isRunning) {
-      return lightAccent ? "image/ic_pause_dark.png" : "image/ic_pause_light.png";
+    if (action === "restart") {
+      return lightAccent ? "image/ic_restart_dark_lg.png" : "image/ic_restart_light_lg.png";
     }
-    return lightAccent ? "image/ic_play_dark.png" : "image/ic_play_light.png";
+    if (action === "pause") {
+      return lightAccent ? "image/ic_pause_dark_lg.png" : "image/ic_pause_light_lg.png";
+    }
+    return lightAccent ? "image/ic_play_dark_lg.png" : "image/ic_play_light_lg.png";
+  },
+
+  syncSecondaryIcon(action) {
+    if (action === this.state.lastSecondaryAction) return;
+    this.state.lastSecondaryAction = action;
+    const iconOffsetX = Math.floor((TIMER_LAYOUT.BTN_W - TIMER_LAYOUT.BTN_ICON_SIZE) / 2);
+    const iconOffsetY = Math.floor((TIMER_LAYOUT.BTN_H - TIMER_LAYOUT.BTN_ICON_SIZE) / 2);
+    this.state.toggleIcon.setProperty(hmUI.prop.MORE, {
+      x: TIMER_LAYOUT.TOGGLE_X + iconOffsetX,
+      y: TIMER_LAYOUT.BTN_Y + iconOffsetY,
+      src: this.getSecondaryIconSrc(action)
+    });
   },
 
   handleCancel() {
@@ -316,12 +393,58 @@ SafePage("TimerPage", {
     this.navigateToHome();
   },
 
-  handlePauseResume() {
+  handleSecondaryAction() {
     if (this.state.navigating || !this.state.logic) return;
-    haptic.tap();
     const nowMs = Date.now();
+    const current = this.state.logic.evaluate(nowMs);
+
+    if (current.secondaryAction === "restart") {
+      haptic.stop();
+      haptic.tap();
+      const restarted = timerManager.restartTimer(this.state.timerId, nowMs);
+      if (!restarted || !restarted.session) return;
+
+      this.state.logic.resetSession(restarted.session, nowMs);
+      this.state.hasOtherRunning = timerManager.hasOtherRunningSessions(this.state.timerId);
+      const fresh = this.state.logic.evaluate(nowMs);
+
+      this.state.lastOverdueVisual = false;
+      this.state.lastEndAngle = fresh.endAngle;
+      if (this.state.ringCanvas) {
+        this.renderFullCanvasRing(fresh.endAngle, false);
+      } else {
+        this.state.bgArc.setProperty(hmUI.prop.MORE, {
+          color: TIMER_COLORS.TRACK_ARC
+        });
+        this.state.progressArc.setProperty(hmUI.prop.VISIBLE, true);
+        this.state.progressArc.setProperty(hmUI.prop.MORE, {
+          end_angle: fresh.endAngle
+        });
+      }
+
+      const sizeChanged = fresh.formattedTime.length !== this.state.lastCountdownStr.length;
+      this.state.lastCountdownStr = fresh.formattedTime;
+      this.state.lastCountdownColor = TIMER_COLORS.TEXT_PRIMARY;
+      const updateProps = {
+        text: fresh.formattedTime,
+        color: TIMER_COLORS.TEXT_PRIMARY
+      };
+      if (sizeChanged) {
+        updateProps.text_size = getCountdownTextSize(fresh.formattedTime);
+      }
+      this.state.countdownText.setProperty(hmUI.prop.MORE, updateProps);
+
+      this.state.statusText.setProperty(hmUI.prop.MORE, {
+        text: this.getStatusLabel(fresh),
+        color: this.state.theme.hex
+      });
+      this.syncSecondaryIcon(fresh.secondaryAction);
+      return;
+    }
+
+    haptic.tap();
     let updatedSession = null;
-    if (this.state.logic.isRunning) {
+    if (current.secondaryAction === "pause") {
       updatedSession = timerManager.pauseTimer(this.state.timerId, nowMs);
     } else {
       updatedSession = timerManager.resumeTimer(this.state.timerId, nowMs);
@@ -330,13 +453,7 @@ SafePage("TimerPage", {
     if (updatedSession) {
       this.state.logic.syncSession(updatedSession, nowMs);
       const snapshot = this.state.logic.evaluate(nowMs);
-      const iconOffsetX = Math.floor((TIMER_LAYOUT.BTN_W - TIMER_LAYOUT.BTN_ICON_SIZE) / 2);
-      const iconOffsetY = Math.floor((TIMER_LAYOUT.BTN_H - TIMER_LAYOUT.BTN_ICON_SIZE) / 2);
-      this.state.toggleIcon.setProperty(hmUI.prop.MORE, {
-        x: TIMER_LAYOUT.TOGGLE_X + iconOffsetX,
-        y: TIMER_LAYOUT.BTN_Y + iconOffsetY,
-        src: this.getToggleIconSrc(snapshot.isRunning)
-      });
+      this.syncSecondaryIcon(snapshot.secondaryAction);
       this.state.statusText.setProperty(hmUI.prop.MORE, {
         text: this.getStatusLabel(snapshot),
         color: snapshot.isOverdue ? TIMER_COLORS.OVERDUE_RED : this.state.theme.hex
@@ -355,7 +472,6 @@ SafePage("TimerPage", {
     if (this.state.navigating || !this.state.logic) return;
     const nowMs = Date.now();
     const snapshot = this.state.logic.evaluate(nowMs);
-    const accentHex = this.state.theme.hex;
 
     // 1. Trigger 3-vibration finish alert on zero crossing
     if (snapshot.shouldFinishVibrate) {
@@ -366,18 +482,31 @@ SafePage("TimerPage", {
       haptic.tick();
     }
 
-    // 3. Smooth outer arc mutation (zero widget allocation)
+    // 3. Smooth sub-pixel outer ring update (zero per-frame allocations)
     if (snapshot.isOverdue) {
       if (!this.state.lastOverdueVisual) {
         this.state.lastOverdueVisual = true;
-        this.state.progressArc.setProperty(hmUI.prop.VISIBLE, false);
-        this.state.bgArc.setProperty(hmUI.prop.MORE, {
-          color: TIMER_COLORS.OVERDUE_RED
-        });
+        this.state.lastEndAngle = DEFAULT_START_ANGLE;
+        if (this.state.ringCanvas) {
+          this.renderFullCanvasRing(DEFAULT_START_ANGLE, true);
+        } else {
+          this.state.progressArc.setProperty(hmUI.prop.VISIBLE, false);
+          this.state.bgArc.setProperty(hmUI.prop.MORE, {
+            color: TIMER_COLORS.OVERDUE_RED
+          });
+        }
         this.state.statusText.setProperty(hmUI.prop.MORE, {
           text: this.getStatusLabel(snapshot),
           color: TIMER_COLORS.OVERDUE_RED
         });
+      }
+    } else if (this.state.ringCanvas) {
+      if (this.state.lastOverdueVisual) {
+        this.state.lastOverdueVisual = false;
+        this.state.lastEndAngle = snapshot.endAngle;
+        this.renderFullCanvasRing(snapshot.endAngle, false);
+      } else {
+        this.updateCanvasRingIncremental(snapshot.endAngle);
       }
     } else {
       if (this.state.lastOverdueVisual) {
@@ -387,7 +516,7 @@ SafePage("TimerPage", {
           color: TIMER_COLORS.TRACK_ARC
         });
       }
-      if (Math.abs(snapshot.endAngle - this.state.lastEndAngle) >= 0.15) {
+      if (Math.abs(snapshot.endAngle - this.state.lastEndAngle) >= ARC_ANGLE_EPSILON) {
         this.state.lastEndAngle = snapshot.endAngle;
         this.state.progressArc.setProperty(hmUI.prop.MORE, {
           end_angle: snapshot.endAngle
@@ -395,29 +524,27 @@ SafePage("TimerPage", {
       }
     }
 
-    // 4. Countdown text + smooth digit-change animation (vertical ease-out slide + color pop)
-    const baseColor = snapshot.isOverdue
+    // 4. Transform Pause button into Restart icon once finished (and vice-versa)
+    if (snapshot.secondaryAction !== this.state.lastSecondaryAction) {
+      this.syncSecondaryIcon(snapshot.secondaryAction);
+    }
+
+    // 5. Direct countdown text update without digit animation
+    const nextColor = snapshot.isOverdue
       ? TIMER_COLORS.OVERDUE_RED
       : TIMER_COLORS.TEXT_PRIMARY;
-    const animY = TIMER_LAYOUT.COUNTDOWN_BASE_Y + snapshot.digitAnim.offsetY;
-    const animColor = snapshot.digitAnim.active
-      ? blendColors(baseColor, accentHex, snapshot.digitAnim.highlightRatio)
-      : baseColor;
 
     if (
       snapshot.formattedTime !== this.state.lastCountdownStr ||
-      animY !== this.state.lastCountdownY ||
-      animColor !== this.state.lastCountdownColor
+      nextColor !== this.state.lastCountdownColor
     ) {
       const sizeChanged = snapshot.formattedTime.length !== this.state.lastCountdownStr.length;
       this.state.lastCountdownStr = snapshot.formattedTime;
-      this.state.lastCountdownY = animY;
-      this.state.lastCountdownColor = animColor;
+      this.state.lastCountdownColor = nextColor;
 
       const updateProps = {
         text: snapshot.formattedTime,
-        y: animY,
-        color: animColor
+        color: nextColor
       };
       if (sizeChanged) {
         updateProps.text_size = getCountdownTextSize(snapshot.formattedTime);
@@ -425,7 +552,7 @@ SafePage("TimerPage", {
       this.state.countdownText.setProperty(hmUI.prop.MORE, updateProps);
     }
 
-    // 5. Update top system clock once per second
+    // 6. Update top system clock once per second
     if (nowMs - this.state.lastClockCheckMs >= CLOCK_CHECK_INTERVAL_MS) {
       this.state.lastClockCheckMs = nowMs;
       const nextClock = clockService.getFormattedCurrentTime();
@@ -435,27 +562,192 @@ SafePage("TimerPage", {
       }
     }
 
-    // 6. Check if another background timer just finished while viewing this one
-    if (nowMs - this.state.lastBgCheckMs >= BG_CHECK_INTERVAL_MS) {
+    // 7. Check if another background timer just finished (skipped when no other timers run to avoid flash I/O jitter)
+    if (this.state.hasOtherRunning && nowMs - this.state.lastBgCheckMs >= BG_CHECK_INTERVAL_MS) {
       this.state.lastBgCheckMs = nowMs;
       const otherFinishedId = timerManager.findAndClaimFinishedTimer(nowMs, this.state.timerId);
       if (otherFinishedId) {
         this.state.navigating = true;
         this.stopFrameLoop();
+        this.unbindBackGesture();
         replace({
           url: "page/gt/timer/index.page",
           params: JSON.stringify({
             timerId: otherFinishedId,
             triggerFinishAlert: true,
-            fromAlarm: this.state.launchedFromAlarm
+            fromAlarm: this.state.launchedFromAlarm,
+            returnToHome: this.state.returnToHome
           })
         });
       }
     }
   },
 
+  drawCanvasRingSpan(startDeg, endDeg, color, innerR, outerR) {
+    const canvas = this.state.ringCanvas;
+    if (!canvas || endDeg <= startDeg) return;
+    const { CX, CY } = RING_CANVAS_GEOMETRY;
+    const buf = this.state.quadBuf;
+
+    if (typeof canvas.setPaint === "function") {
+      canvas.setPaint({ color, line_width: 1 });
+    }
+
+    // Fast zero-allocation path for single small incremental slices (<= 3 deg)
+    if (endDeg - startDeg <= RING_SEGMENT_MAX_DEG) {
+      fillRingQuadPoints(CX, CY, innerR, outerR, startDeg, endDeg, buf);
+      canvas.drawPoly({
+        data_array: buf,
+        color
+      });
+      return;
+    }
+
+    const segments = splitArcSegments(startDeg, endDeg);
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      fillRingQuadPoints(CX, CY, innerR, outerR, seg.startDeg, seg.endDeg, buf);
+      canvas.drawPoly({
+        data_array: buf,
+        color
+      });
+    }
+  },
+
+  renderFullCanvasRing(endAngle, isOverdue) {
+    const canvas = this.state.ringCanvas;
+    if (!canvas) return;
+    const { INNER_R, OUTER_R } = RING_CANVAS_GEOMETRY;
+    canvas.clear({ x: 0, y: 0, w: SCREEN_SIZE, h: SCREEN_SIZE });
+
+    if (isOverdue) {
+      this.drawCanvasRingSpan(
+        DEFAULT_START_ANGLE,
+        RING_MAX_ANGLE,
+        TIMER_COLORS.OVERDUE_RED,
+        INNER_R,
+        OUTER_R
+      );
+      return;
+    }
+
+    if (endAngle < RING_MAX_ANGLE) {
+      this.drawCanvasRingSpan(
+        endAngle,
+        RING_MAX_ANGLE,
+        TIMER_COLORS.TRACK_ARC,
+        INNER_R,
+        OUTER_R
+      );
+    }
+    if (endAngle > DEFAULT_START_ANGLE) {
+      this.drawCanvasRingSpan(
+        DEFAULT_START_ANGLE,
+        endAngle,
+        this.state.theme.hex,
+        INNER_R,
+        OUTER_R
+      );
+    }
+  },
+
+  updateCanvasRingIncremental(nextAngle) {
+    const plan = planIncrementalRingUpdate(
+      this.state.lastEndAngle,
+      nextAngle,
+      DEFAULT_START_ANGLE,
+      RING_MAX_ANGLE,
+      ARC_ANGLE_EPSILON
+    );
+    if (!plan) return;
+
+    this.state.lastEndAngle = nextAngle;
+    if (plan.mode === "full") {
+      this.renderFullCanvasRing(nextAngle, false);
+      return;
+    }
+
+    const { INNER_R, OUTER_R, ERASE_INNER_R, ERASE_OUTER_R } = RING_CANVAS_GEOMETRY;
+    // 1. Wipe elapsed slice to pure black (clears anti-aliased edge halos cleanly)
+    this.drawCanvasRingSpan(
+      plan.eraseStart,
+      plan.eraseEnd,
+      TIMER_COLORS.BG,
+      ERASE_INNER_R,
+      ERASE_OUTER_R
+    );
+    // 2. Restore clean track ring over elapsed slice
+    this.drawCanvasRingSpan(
+      plan.eraseStart,
+      plan.eraseEnd,
+      TIMER_COLORS.TRACK_ARC,
+      INNER_R,
+      OUTER_R
+    );
+    // 3. Re-sharpen leading active edge right up to exact floating-point nextAngle
+    if (plan.activeTipEnd > plan.activeTipStart) {
+      this.drawCanvasRingSpan(
+        plan.activeTipStart,
+        plan.activeTipEnd,
+        this.state.theme.hex,
+        INNER_R,
+        OUTER_R
+      );
+    }
+    // 4. Protect fixed 12-o'clock start boundary while shrinking near 270°
+    if (
+      plan.startGuardStart !== null &&
+      plan.startGuardEnd !== null &&
+      plan.startGuardEnd > plan.startGuardStart
+    ) {
+      this.drawCanvasRingSpan(
+        plan.startGuardStart,
+        plan.startGuardEnd,
+        this.state.theme.hex,
+        INNER_R,
+        OUTER_R
+      );
+    }
+  },
+
+  bindBackGesture() {
+    if (this.state.gestureActive) return;
+    try {
+      onGesture({
+        callback: (event) => {
+          if (event === GESTURE_RIGHT) {
+            if (this.state.navigating) return true;
+            this.state.navigating = true;
+            this.stopFrameLoop();
+            this.navigateToHome();
+            return true;
+          }
+          return false;
+        }
+      });
+      this.state.gestureActive = true;
+    } catch (e) {
+      logger.warn("onGesture unavailable:", e);
+    }
+  },
+
+  unbindBackGesture() {
+    if (!this.state.gestureActive) return;
+    try {
+      offGesture();
+    } catch {
+      // ignore
+    }
+    this.state.gestureActive = false;
+  },
+
   navigateToHome() {
-    if (this.state.launchedFromAlarm) {
+    this.unbindBackGesture();
+    const nav = resolveTimerExitNavigation({
+      launchedFromAlarm: this.state.launchedFromAlarm,
+      returnToHome: this.state.returnToHome
+    });
+    if (nav === "replace_home") {
       replace({ url: "page/gt/home/index.page" });
     } else {
       back();
@@ -472,6 +764,7 @@ SafePage("TimerPage", {
   onDestroy() {
     logger.info("Destroying Active Timer page (timer continues in background if not canceled)");
     this.stopFrameLoop();
+    this.unbindBackGesture();
     haptic.stop();
     setTimerWakeUpRelaunch(false);
     if (this.state.keepScreenActive) {
@@ -484,4 +777,4 @@ SafePage("TimerPage", {
       // ignore
     }
   }
-});
+}));

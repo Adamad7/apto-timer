@@ -13,6 +13,7 @@ import {
   pauseSession,
   resumeSession,
   findDueFinishedSessions,
+  computeAlarmDelaySec,
   SESSION_STATE
 } from "../utils/timerStore.js";
 
@@ -40,10 +41,16 @@ class TimerManager {
   }
 
   hasRunningSessions() {
+    return this.hasOtherRunningSessions(null);
+  }
+
+  hasOtherRunningSessions(excludeTimerId = null) {
     const sessions = storage.loadSessions();
     const ids = Object.keys(sessions);
     for (let i = 0; i < ids.length; i++) {
-      const s = sessions[ids[i]];
+      const id = ids[i];
+      if (excludeTimerId && id === excludeTimerId) continue;
+      const s = sessions[id];
       if (s && s.state === SESSION_STATE.RUNNING) {
         return true;
       }
@@ -97,13 +104,18 @@ class TimerManager {
       cancelTimerAlarm(sessions[timerId].alarmId);
     }
 
-    const alarmId = scheduleTimerAlarm(timerId, timer.durationSec);
+    const alarmDelaySec = computeAlarmDelaySec(timer.durationSec * 1000);
+    const alarmId = alarmDelaySec > 0 ? scheduleTimerAlarm(timerId, alarmDelaySec) : 0;
     const session = createRunningSession(timer, nowMs, alarmId);
     sessions[timerId] = session;
     storage.saveSessions(sessions);
 
     const refreshedTimer = updatedTimers.find((t) => t.id === timerId) || timer;
     return { timer: refreshedTimer, session };
+  }
+
+  restartTimer(timerId, nowMs = Date.now()) {
+    return this.startTimer(timerId, nowMs);
   }
 
   pauseTimer(timerId, nowMs = Date.now()) {
@@ -130,10 +142,8 @@ class TimerManager {
       return current || null;
     }
 
-    const alarmId =
-      current.pausedRemainingMs > 0
-        ? scheduleTimerAlarm(timerId, Math.ceil(current.pausedRemainingMs / 1000))
-        : 0;
+    const alarmDelaySec = computeAlarmDelaySec(current.pausedRemainingMs);
+    const alarmId = alarmDelaySec > 0 ? scheduleTimerAlarm(timerId, alarmDelaySec) : 0;
 
     const resumed = resumeSession(current, nowMs, alarmId);
     sessions[timerId] = resumed;

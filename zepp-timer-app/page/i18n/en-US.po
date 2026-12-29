@@ -17,10 +17,19 @@ msgid "editor_edit_title"
 msgstr "Edit Timer"
 
 msgid "opt_keep_screen_on"
-msgstr "Screen on"
+msgstr "Keep screen on"
 
 msgid "opt_ticking"
 msgstr "Ticking"
+
+msgid "opt_off"
+msgstr "Off"
+
+msgid "opt_ticking_off"
+msgstr "Off"
+
+msgid "opt_ticking_adaptive"
+msgstr "Adaptive"
 
 msgid "timer_paused"
 msgstr "Paused"
@@ -29,7 +38,16 @@ msgid "timer_done"
 msgstr "Time's up"
 
 msgid "settings_title"
+msgstr "Settings"
+
+msgid "settings_theme"
+msgstr "Theme"
+
+msgid "settings_theme_title"
 msgstr "Theme Color"
+
+msgid "settings_ticking_title"
+msgstr "Ticking"
 
 msgid "theme_cyan"
 msgstr "Cyan"

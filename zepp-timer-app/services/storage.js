@@ -83,6 +83,14 @@ class StorageService {
     return clean;
   }
 
+  updateSettings(patch) {
+    const current = this.loadSettings();
+    return this.saveSettings({
+      ...current,
+      ...(patch && typeof patch === "object" ? patch : {})
+    });
+  }
+
   getActiveTheme() {
     const settings = this.loadSettings();
     return getThemeById(settings.themeId);
@@ -90,8 +98,16 @@ class StorageService {
 
   setActiveTheme(themeId) {
     const theme = getThemeById(themeId);
-    this.saveSettings({ themeId: theme.id });
+    this.updateSettings({ themeId: theme.id });
     return theme;
+  }
+
+  setKeepScreenOn(keepScreenOn) {
+    return this.updateSettings({ keepScreenOn: Boolean(keepScreenOn) });
+  }
+
+  setTickIntervalSec(tickIntervalSec) {
+    return this.updateSettings({ tickIntervalSec });
   }
 }
 

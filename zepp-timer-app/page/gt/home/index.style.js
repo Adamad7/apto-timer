@@ -30,8 +30,8 @@ export const HEADER_LAYOUT = {
   BTN_W: px(104),
   BTN_H: px(72),
   BTN_RADIUS: px(36),
-  ADD_X: px(128),
-  SETTINGS_X: px(248),
+  SETTINGS_X: px(128),
+  ADD_X: px(248),
   ICON_SIZE: px(36)
 };
 
@@ -45,13 +45,9 @@ export const GRID_LAYOUT = {
   BOTTOM_PADDING: px(120),
   TEXT_PAD_X: px(8),
   TEXT_H: px(58),
-  TEXT_OFFSET_Y_WITH_ICONS: px(14),
-  TEXT_OFFSET_Y_CENTER: px(26),
+  TEXT_OFFSET_Y_CENTER: px(29),
   BORDER_ACTIVE_W: px(2),
-  BORDER_IDLE_W: px(1),
-  ICON_SM: px(20),
-  ICON_GAP: px(10),
-  ICON_BOTTOM_OFFSET: px(28)
+  BORDER_IDLE_W: px(1)
 };
 
 export const EMPTY_STATE_LAYOUT = {

@@ -8,7 +8,6 @@ import {
   CROWN_STEP_DEGREE,
   CROWN_STEP_COOLDOWN_MS,
   CROWN_IDLE_RESET_MS,
-  TICK_STRIP_STRIDE_PX,
   computeColumnDragSteps
 } from "../page/gt/editor/index.class.js";
 
@@ -54,14 +53,12 @@ describe("page/gt/editor/index.class - TimerEditorLogic", () => {
     assert.equal(logic.canSave, true);
   });
 
-  it("pre-fills edit mode and handles keepScreenOn + horizontal ticking intervals", () => {
+  it("pre-fills edit mode and builds duration-only payload", () => {
     const logic = new TimerEditorLogic({
       mode: "edit",
       initialTimer: {
         id: "t-edit",
-        durationSec: 3665,
-        keepScreenOn: true,
-        tickIntervalSec: 15
+        durationSec: 3665
       }
     });
 
@@ -69,21 +66,8 @@ describe("page/gt/editor/index.class - TimerEditorLogic", () => {
     assert.equal(logic.hours, 1);
     assert.equal(logic.minutes, 1);
     assert.equal(logic.seconds, 5);
-    assert.equal(logic.keepScreenOn, true);
-    assert.equal(logic.tickIntervalSec, 15);
-
-    // Step forward through [1, 5, 10, 15, 30, 60] with looping
-    assert.equal(logic.stepTickInterval(1), 30);
-    assert.equal(logic.stepTickInterval(1), 60);
-    assert.equal(logic.stepTickInterval(1), 1); // wraps around!
-
-    // Disable ticking -> returns 0 (never null)
-    logic.toggleTicking();
-    assert.equal(logic.tickIntervalSec, 0);
     assert.deepEqual(logic.buildPayload(), {
-      durationSec: 3665,
-      keepScreenOn: true,
-      tickIntervalSec: 0
+      durationSec: 3665
     });
   });
 
@@ -118,95 +102,55 @@ describe("page/gt/editor/index.class - TimerEditorLogic", () => {
     assert.deepEqual(computeColumnDragSteps(100, 0), { steps: 0, consumedPx: 0 });
   });
 
-  it("accumulates digital crown micro-events so 1 detent (20-30 events) steps by 1", () => {
+  it("accumulates digital crown micro-events with reversed direction (clockwise negative -> +1, counterclockwise positive -> -1)", () => {
     const logic = new TimerEditorLogic({ mode: "create" }); // 00:01:00, active = MINUTES
     let totalSteps = 0;
 
-    // Simulate 28 high-frequency 1-degree callbacks within 42 ms (1 physical crown unit)
+    // Simulate 28 high-frequency -1-degree clockwise callbacks within 42 ms -> increments by +1
     for (let i = 0; i < 28; i++) {
-      totalSteps += logic.processCrownInput(1, 1000 + i * 1.5);
+      totalSteps += logic.processCrownInput(-1, 1000 + i * 1.5);
     }
     assert.equal(totalSteps, 1);
     assert.equal(logic.minutes, 2);
 
-    // Simulate 25 callbacks of 5 degrees each within 40 ms -> cooldown prevents runaway jump
+    // Simulate 25 callbacks of -5 degrees each within 40 ms -> cooldown prevents runaway jump
     let burstSteps = 0;
     for (let i = 0; i < 25; i++) {
-      burstSteps += logic.processCrownInput(5, 2000 + i * 1.5);
+      burstSteps += logic.processCrownInput(-5, 2000 + i * 1.5);
     }
     assert.equal(burstSteps, 1);
     assert.equal(logic.minutes, 3);
 
-    // Deliberate consecutive detents spaced past cooldown step cleanly 1-by-1
-    assert.equal(
-      logic.processCrownInput(-CROWN_STEP_DEGREE, 3000),
-      -1
-    );
+    // Positive (counterclockwise) detents spaced past cooldown decrement cleanly 1-by-1
+    assert.equal(logic.processCrownInput(CROWN_STEP_DEGREE, 3000), -1);
     assert.equal(logic.minutes, 2);
     assert.equal(
-      logic.processCrownInput(-CROWN_STEP_DEGREE, 3000 + CROWN_STEP_COOLDOWN_MS + 10),
+      logic.processCrownInput(CROWN_STEP_DEGREE, 3000 + CROWN_STEP_COOLDOWN_MS + 10),
       -1
     );
     assert.equal(logic.minutes, 1);
   });
 
   it("resets crown accumulator on direction reversal, idle timeout, and column switch", () => {
-    const logic = new TimerEditorLogic({ mode: "create" });
+    const logic = new TimerEditorLogic({ mode: "create" }); // 00:01:00
 
-    // Partial positive accumulation (< threshold)
-    assert.equal(logic.processCrownInput(CROWN_STEP_DEGREE - 5, 1000), 0);
+    // Partial negative accumulation (< threshold)
+    assert.equal(logic.processCrownInput(-(CROWN_STEP_DEGREE - 5), 1000), 0);
 
-    // Reverse direction resets accumulator instead of cancelling slowly
-    assert.equal(logic.processCrownInput(-(CROWN_STEP_DEGREE - 2), 1020), 0);
-    assert.equal(logic.processCrownInput(-2, 1030), -1);
+    // Reverse direction (positive -> decrement) resets accumulator instead of cancelling slowly
+    assert.equal(logic.processCrownInput(CROWN_STEP_DEGREE - 2, 1020), 0);
+    assert.equal(logic.processCrownInput(2, 1030), -1);
     assert.equal(logic.minutes, 0);
 
     // Partial accumulation discarded after idle timeout
-    assert.equal(logic.processCrownInput(CROWN_STEP_DEGREE - 2, 2000), 0);
-    assert.equal(logic.processCrownInput(5, 2000 + CROWN_IDLE_RESET_MS + 50), 0);
+    assert.equal(logic.processCrownInput(-(CROWN_STEP_DEGREE - 2), 2000), 0);
+    assert.equal(logic.processCrownInput(-5, 2000 + CROWN_IDLE_RESET_MS + 50), 0);
     assert.equal(logic.minutes, 0);
 
     // Switching column resets accumulator
-    assert.equal(logic.processCrownInput(CROWN_STEP_DEGREE - 2, 3000), 0);
+    assert.equal(logic.processCrownInput(-(CROWN_STEP_DEGREE - 2), 3000), 0);
     logic.selectColumn(EDITOR_COLUMN.SECONDS);
-    assert.equal(logic.processCrownInput(5, 3010), 0);
+    assert.equal(logic.processCrownInput(-5, 3010), 0);
     assert.equal(logic.seconds, 0);
-  });
-
-  it("animates horizontal ticking carousel smoothly with continuous drag, wrap, and snap", () => {
-    const logic = new TimerEditorLogic({ mode: "create" }); // ticking off, default index 2 (10s)
-    assert.equal(logic.tickingEnabled, false);
-
-    // Continuous left drag by 1 full stride auto-enables ticking and advances 10s -> 15s
-    const dragRes = logic.dragTickScroll(-TICK_STRIP_STRIDE_PX, TICK_STRIP_STRIDE_PX);
-    assert.equal(dragRes.enabledChanged, true);
-    assert.equal(dragRes.changed, true);
-    assert.equal(dragRes.activeValue, 15);
-    assert.equal(logic.tickingEnabled, true);
-
-    // Fractional drag moves scroll position smoothly and projects 4 carousel slots
-    logic.dragTickScroll(-TICK_STRIP_STRIDE_PX * 0.4, TICK_STRIP_STRIDE_PX);
-    const slots = logic.getTickCarouselSlots();
-    assert.equal(slots.length, 4);
-    assert.ok(slots.some((s) => s.label === "15s" && s.visible));
-    assert.ok(slots.some((s) => s.label === "30s" && s.visible));
-
-    // Snapping and stepping the animation converges cleanly to integer index
-    logic.snapTickScroll();
-    let frames = 0;
-    while (logic.advanceTickScrollAnimation() && frames < 60) {
-      frames++;
-    }
-    assert.ok(frames > 0 && frames < 60);
-    assert.equal(logic.tickScrollPos, logic.tickTargetScrollPos);
-    assert.equal(logic.tickIntervalSec, 15);
-
-    // Stepping forward via tap animates smoothly across loop boundary (60s -> 1s)
-    logic.selectTickIntervalIndex(5); // 60s
-    assert.equal(logic.stepTickInterval(1), 1);
-    assert.equal(logic.tickScrollPos, 5);
-    assert.equal(logic.tickTargetScrollPos, 6);
-    assert.equal(logic.advanceTickScrollAnimation(), true);
-    assert.ok(logic.tickScrollPos > 5 && logic.tickScrollPos < 6);
   });
 });

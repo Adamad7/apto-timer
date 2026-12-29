@@ -12,6 +12,7 @@ const logger = Logger.getLogger("apto-clock");
 class ClockService {
   constructor() {
     this.timeSensor = null;
+    this.cached12Hour = null;
     try {
       this.timeSensor = new Time();
     } catch (e) {
@@ -20,7 +21,12 @@ class ClockService {
     }
   }
 
-  is12HourFormat() {
+  refreshFormat() {
+    this.cached12Hour = this.read12HourFormat();
+    return this.cached12Hour;
+  }
+
+  read12HourFormat() {
     try {
       if (typeof getTimeFormat === "function") {
         return getTimeFormat() === TIME_FORMAT_12;
@@ -37,6 +43,13 @@ class ClockService {
       logger.warn("Time.getHourFormat error:", e);
     }
     return false;
+  }
+
+  is12HourFormat() {
+    if (this.cached12Hour === null) {
+      this.cached12Hour = this.read12HourFormat();
+    }
+    return this.cached12Hour;
   }
 
   getFormattedCurrentTime() {

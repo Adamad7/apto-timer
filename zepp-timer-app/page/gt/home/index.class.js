@@ -12,6 +12,21 @@ import {
   computeSessionRemainingMs
 } from "../../../utils/timerStore.js";
 
+/**
+ * Returns true only when an app-level alarm wake parameter references a timer
+ * that still has an active session (prevents stale wake params from reopening canceled timers).
+ *
+ * @param {Object|null|undefined} wakeParam
+ * @param {Record<string, Object>|null|undefined} sessions
+ * @returns {boolean}
+ */
+export function shouldRedirectWakeParam(wakeParam, sessions) {
+  if (!wakeParam || !wakeParam.timerId || !wakeParam.fromAlarm) {
+    return false;
+  }
+  return Boolean(sessions && typeof sessions === "object" && sessions[wakeParam.timerId]);
+}
+
 export class HomeScreenLogic {
   /**
    * @param {Object} [options]
@@ -90,6 +105,16 @@ export class HomeScreenLogic {
     this.overlayTimerId = null;
   }
 
+  /**
+   * Home is always the root screen of the app: a back gesture either closes
+   * the Delete/Edit overlay or exits the Mini Program cleanly.
+   *
+   * @returns {"close_overlay"|"exit_app"}
+   */
+  getBackAction() {
+    return this.overlayTimerId ? "close_overlay" : "exit_app";
+  }
+
   getOverlayTarget() {
     if (!this.overlayTimerId) return null;
     const timer = this.timers.find((t) => t.id === this.overlayTimerId);
@@ -132,10 +157,7 @@ export class HomeScreenLogic {
         isOverdue,
         remainingMs,
         progress,
-        displayTime,
-        keepScreenOn: Boolean(t.keepScreenOn),
-        hasTicking: t.tickIntervalSec > 0,
-        tickIntervalSec: t.tickIntervalSec
+        displayTime
       };
     });
   }

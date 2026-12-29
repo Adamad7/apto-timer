@@ -1,9 +1,9 @@
 import { log as Logger } from "@zos/utils";
-import { SafeApp } from "./services/safeLifecycle.js";
+import { wrapAppLifecycle } from "./services/safeLifecycle.js";
 
 const logger = Logger.getLogger("apto-app");
 
-SafeApp({
+App(wrapAppLifecycle({
   globalData: {
     alarmParam: null
   },
@@ -18,4 +18,4 @@ SafeApp({
   onDestroy() {
     logger.info("Apto-Timer app onDestroy");
   }
-});
+}));

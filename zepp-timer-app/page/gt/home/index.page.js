@@ -3,14 +3,23 @@
  * Lifecycle: onInit -> build -> onDestroy.
  */
 import * as hmUI from "@zos/ui";
-import { push, replace } from "@zos/router";
+import { push, replace, exit } from "@zos/router";
 import { getScrollTop, setScrollLock, setScrollMode, SCROLL_MODE_FREE } from "@zos/page";
+import {
+  onGesture,
+  offGesture,
+  GESTURE_RIGHT,
+  onKey,
+  offKey,
+  KEY_BACK,
+  KEY_EVENT_CLICK
+} from "@zos/interaction";
 import { getText } from "@zos/i18n";
 import { log as Logger } from "@zos/utils";
 
-import { SafePage } from "../../../services/safeLifecycle.js";
+import { wrapPageLifecycle } from "../../../services/safeLifecycle.js";
 
-import { HomeScreenLogic } from "./index.class.js";
+import { HomeScreenLogic, shouldRedirectWakeParam } from "./index.class.js";
 import {
   SCREEN_SIZE,
   HOME_COLORS,
@@ -34,7 +43,7 @@ const logger = Logger.getLogger("apto-home-page");
 const REFRESH_INTERVAL_MS = 150;
 const LONG_PRESS_CLICK_GUARD_MS = 450;
 
-SafePage("HomePage", {
+Page(wrapPageLifecycle("HomePage", {
   state: {
     logic: null,
     theme: null,
@@ -43,6 +52,8 @@ SafePage("HomePage", {
     overlayWidgets: [],
     lastLongPressAt: 0,
     scrollLocked: false,
+    gestureActive: false,
+    keyActive: false,
     navigating: false
   },
 
@@ -51,13 +62,18 @@ SafePage("HomePage", {
     this.state.overlayWidgets = [];
     this.state.lastLongPressAt = 0;
     this.state.scrollLocked = false;
+    this.state.gestureActive = false;
+    this.state.keyActive = false;
     this.state.navigating = false;
   },
 
   build() {
-    // Handle cold-start alarm wakeup if routed through home
+    const nowMs = Date.now();
+    const sessions = timerManager.getSessions();
+
+    // Handle cold-start alarm wakeup if routed through home (only if session is still active)
     const wakeParam = consumeAppAlarmParam();
-    if (wakeParam && wakeParam.timerId && wakeParam.fromAlarm) {
+    if (shouldRedirectWakeParam(wakeParam, sessions)) {
       this.state.navigating = true;
       replace({
         url: "page/gt/timer/index.page",
@@ -66,7 +82,6 @@ SafePage("HomePage", {
       return;
     }
 
-    const nowMs = Date.now();
     // If any background timer already finished before opening Home, jump directly to it
     const dueTimerId = timerManager.findAndClaimFinishedTimer(nowMs);
     if (dueTimerId) {
@@ -80,7 +95,6 @@ SafePage("HomePage", {
 
     this.state.theme = storage.getActiveTheme();
     const timers = timerManager.getTimers(nowMs);
-    const sessions = timerManager.getSessions();
     this.state.logic = new HomeScreenLogic({ timers, sessions });
 
     try {
@@ -111,6 +125,8 @@ SafePage("HomePage", {
     if (this.state.logic.hasActiveSessions) {
       this.startRefreshLoop();
     }
+
+    this.bindBackHandlers();
   },
 
   renderHeader() {
@@ -134,8 +150,11 @@ SafePage("HomePage", {
       normal_color: addNormal,
       press_color: addPress,
       click_func: () => {
-        if (!canAdd || this.state.overlayWidgets.length > 0) return;
+        if (!canAdd || this.state.overlayWidgets.length > 0 || this.state.navigating) return;
         haptic.tap();
+        this.state.navigating = true;
+        this.stopRefreshLoop();
+        this.unbindBackHandlers();
         push({
           url: "page/gt/editor/index.page",
           params: JSON.stringify({ mode: "create" })
@@ -162,8 +181,11 @@ SafePage("HomePage", {
       normal_color: HOME_COLORS.BTN_NEUTRAL,
       press_color: HOME_COLORS.BTN_NEUTRAL_PRESS,
       click_func: () => {
-        if (this.state.overlayWidgets.length > 0) return;
+        if (this.state.overlayWidgets.length > 0 || this.state.navigating) return;
         haptic.tap();
+        this.state.navigating = true;
+        this.stopRefreshLoop();
+        this.unbindBackHandlers();
         push({
           url: "page/gt/settings/index.page"
         });
@@ -266,14 +288,10 @@ SafePage("HomePage", {
         borderRect.setEnable(false);
       }
 
-      // Duration / Live countdown text
-      const hasIcons = card.keepScreenOn || card.hasTicking;
-      const textY = hasIcons
-        ? cardY + GRID_LAYOUT.TEXT_OFFSET_Y_WITH_ICONS
-        : cardY + GRID_LAYOUT.TEXT_OFFSET_Y_CENTER;
+      // Duration / Live countdown text (vertically centered in card)
       const timeText = hmUI.createWidget(hmUI.widget.TEXT, {
         x: cardX + GRID_LAYOUT.TEXT_PAD_X,
-        y: textY,
+        y: cardY + GRID_LAYOUT.TEXT_OFFSET_Y_CENTER,
         w: GRID_LAYOUT.CARD_W - GRID_LAYOUT.TEXT_PAD_X * 2,
         h: GRID_LAYOUT.TEXT_H,
         text: card.displayTime,
@@ -283,30 +301,6 @@ SafePage("HomePage", {
       });
       if (typeof timeText.setEnable === "function") {
         timeText.setEnable(false);
-      }
-
-      // Feature indicator icons (identical to Editor icons; hidden when disabled)
-      if (hasIcons) {
-        const iconList = [];
-        if (card.keepScreenOn) iconList.push("image/ic_screen_on_sm.png");
-        if (card.hasTicking) iconList.push("image/ic_ticking_sm.png");
-
-        const totalIconsW =
-          iconList.length * GRID_LAYOUT.ICON_SM + (iconList.length - 1) * GRID_LAYOUT.ICON_GAP;
-        let iconX = cardX + Math.floor((GRID_LAYOUT.CARD_W - totalIconsW) / 2);
-        const iconY = cardY + GRID_LAYOUT.CARD_H - GRID_LAYOUT.ICON_BOTTOM_OFFSET;
-
-        for (let k = 0; k < iconList.length; k++) {
-          const ic = hmUI.createWidget(hmUI.widget.IMG, {
-            x: iconX,
-            y: iconY,
-            src: iconList[k]
-          });
-          if (typeof ic.setEnable === "function") {
-            ic.setEnable(false);
-          }
-          iconX += GRID_LAYOUT.ICON_SM + GRID_LAYOUT.ICON_GAP;
-        }
       }
 
       this.state.cardWidgets[card.id] = {
@@ -339,6 +333,7 @@ SafePage("HomePage", {
 
     this.state.navigating = true;
     this.stopRefreshLoop();
+    this.unbindBackHandlers();
     push({
       url: "page/gt/timer/index.page",
       params: JSON.stringify({ timerId })
@@ -425,6 +420,7 @@ SafePage("HomePage", {
         this.hideActionOverlay();
         this.state.navigating = true;
         this.stopRefreshLoop();
+        this.unbindBackHandlers();
         replace({ url: "page/gt/home/index.page" });
       }
     });
@@ -470,6 +466,7 @@ SafePage("HomePage", {
         this.hideActionOverlay();
         this.state.navigating = true;
         this.stopRefreshLoop();
+        this.unbindBackHandlers();
         push({
           url: "page/gt/editor/index.page",
           params: JSON.stringify({ mode: "edit", timerId: editId })
@@ -553,6 +550,7 @@ SafePage("HomePage", {
       this.state.navigating = true;
       this.stopRefreshLoop();
       this.hideActionOverlay();
+      this.unbindBackHandlers();
       push({
         url: "page/gt/timer/index.page",
         params: JSON.stringify({ timerId: finishedId, triggerFinishAlert: true })
@@ -626,6 +624,74 @@ SafePage("HomePage", {
     }
   },
 
+  bindBackHandlers() {
+    if (!this.state.gestureActive) {
+      try {
+        onGesture({
+          callback: (event) => {
+            if (event === GESTURE_RIGHT) {
+              return this.handleBackAction();
+            }
+            return false;
+          }
+        });
+        this.state.gestureActive = true;
+      } catch (e) {
+        logger.warn("onGesture unavailable:", e);
+      }
+    }
+
+    if (!this.state.keyActive && KEY_BACK !== undefined) {
+      try {
+        onKey({
+          callback: (key, keyEvent) => {
+            if (key === KEY_BACK && keyEvent === KEY_EVENT_CLICK) {
+              return this.handleBackAction();
+            }
+            return false;
+          }
+        });
+        this.state.keyActive = true;
+      } catch (e) {
+        logger.warn("onKey unavailable:", e);
+      }
+    }
+  },
+
+  unbindBackHandlers() {
+    if (this.state.gestureActive) {
+      try {
+        offGesture();
+      } catch {
+        // ignore
+      }
+      this.state.gestureActive = false;
+    }
+    if (this.state.keyActive) {
+      try {
+        offKey();
+      } catch {
+        // ignore
+      }
+      this.state.keyActive = false;
+    }
+  },
+
+  handleBackAction() {
+    if (this.state.navigating) return true;
+    const action = this.state.logic ? this.state.logic.getBackAction() : "exit_app";
+    if (action === "close_overlay") {
+      haptic.tap();
+      this.hideActionOverlay();
+      return true;
+    }
+    this.state.navigating = true;
+    this.stopRefreshLoop();
+    this.unbindBackHandlers();
+    exit();
+    return true;
+  },
+
   stopRefreshLoop() {
     if (this.state.refreshTimer !== null) {
       clearInterval(this.state.refreshTimer);
@@ -636,6 +702,7 @@ SafePage("HomePage", {
   onDestroy() {
     logger.info("Destroying Home page");
     this.stopRefreshLoop();
+    this.unbindBackHandlers();
     if (this.state.scrollLocked) {
       try {
         setScrollLock({ lock: false });
@@ -646,4 +713,4 @@ SafePage("HomePage", {
     }
     haptic.stop();
   }
-});
+}));
