@@ -3,7 +3,7 @@
  * Amazfit Balance: 480x480 round AMOLED, pure black background (0x000000).
  */
 import * as hmUI from "@zos/ui";
-import { px } from "@zos/utils";
+import { px } from "../../../services/px.js";
 
 export const SCREEN_SIZE = px(480);
 

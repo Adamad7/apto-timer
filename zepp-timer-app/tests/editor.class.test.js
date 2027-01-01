@@ -38,6 +38,17 @@ describe("page/gt/editor/index.class - TimerEditorLogic", () => {
       next: "00",
       focused: true
     });
+
+    // Zero-allocation buffer variant populates target object in place
+    const colBuf = {};
+    const reused = logic.getColumnDisplayInto(EDITOR_COLUMN.SECONDS, colBuf);
+    assert.equal(reused, colBuf);
+    assert.deepEqual(reused, {
+      prev: "58",
+      current: "59",
+      next: "00",
+      focused: true
+    });
   });
 
   it("disables saving when selected time is 0:00:00 and allows up to 23:59:59", () => {

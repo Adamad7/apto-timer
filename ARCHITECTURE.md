@@ -28,7 +28,12 @@
    - `index.style.js` — stałe geometryczne dla ekranu 480×480 px (`px()`), palety powierzchni i konfiguracje widżetów.
 3. **Bezpieczeństwo Runtime Embedded:**
    - Standardowe timery JS (`setInterval`/`clearInterval`) na aktywnych ekranach (zgodnie ze specyfikacją Zepp OS 2.0/3.0 — dawny `createTimer` z Zepp OS 1.0 jest przestarzały, a `@zos/timer` `createSysTimer` wymaga API 4.0 i `app-service`); wybudzanie w tle i po zamknięciu aplikacji zapewnia `@zos/alarm`.
-   - Mutacja widżetów przez `widget.setProperty(hmUI.prop.MORE, { ... })` (z pełnymi współrzędnymi na `FILL_RECT`/`STROKE_RECT` oraz przełączaniem `prop.VISIBLE` zamiast nieobsługiwanych pól `BUTTON`) zamiast niszczenia i ponownego tworzenia w pętli odświeżania (~60 FPS / 16 ms na ekranie aktywnego timera).
+   - Współdzielony cache w pamięci w `App.globalData` (`storageCache`, `hapticProfile`, `is12HourFormat`, `pxScale`, `pendingRouteParams`) oraz pojedyncze instancje usług (`storage`, `timerManager`, `haptic`, `clockService`, `display`) hostowane raz w `app.js` (`globalData.services`) i udostępniane stronom przez lekki `services/runtime.js` + buforowane `services/px.js`. Eliminuje to duplikację bajtkodu usług między plikami `.page.bin`, skraca ładowanie stron, redukuje IPC `@zos/display` (blokady nadgarstka/dłoni ustawiane są raz na poziomie aplikacji) i usuwa zbędne `JSON.stringify`/`JSON.parse` oraz przedwczesne tworzenie loggerów podczas przejść.
+   - Odroczony zapis flash i planowanie/anulowanie `@zos/alarm` na krytycznych ścieżkach nawigacji i interakcji (`deferIo: "on_exit"` podczas aktywnego odliczania na widoku timera: `startTimer`, `restartTimer`, `resumeTimer`, `markAlarmFired` wstrzymują synchroniczne operacje flash/alarm na czas animacji łuku i zapisują je dopiero po powrocie na `Home` przez `scheduleFlushIfPending()`, po zapauzowaniu albo synchronicznie w `HomePage.onDestroy()` / `App.onDestroy()`; pozostałe akcje jak `pauseTimer`, `cancelTimer`, `createTimer`, `editTimer`, `removeTimer` korzystają z `deferIo: true` po `120 ms`). Wybudzanie po zakończeniu innego timera w tle na wszystkich ekranach (`Home`, `Timer`, `Editor`, `Settings`) realizowane jest pojedynczym precyzyjnym `setTimeout` (`findNextDueDelayMs`) zamiast cyklicznego pollingu. Wszystkie adaptery usług tworzą logger `@zos/utils` leniwie dopiero w ścieżkach błędów.
+   - Mutacja widżetów przez `widget.setProperty(hmUI.prop.MORE, { ... })` (z pełnymi współrzędnymi na `FILL_RECT`/`STROKE_RECT`, minimalnym `{ end_angle }` / `{ color }` na `ARC`, inicjalizacją widżetów docelowym stanem w `createWidget` oraz diffowaniem zmian) zamiast niszczenia i ponownego tworzenia w pętli odświeżania:
+     - Aktywny timer: natywny pierścień `widget.ARC` (`bgArc` + `progressArc`) bez bufora bitmapowego `CANVAS`; adaptacyjny interwał `16–50 ms` (nadpróbkowanie min. 2× względem kroku `1°` w `computeAdaptiveFrameIntervalMs` eliminujące aliasing), `1 Hz` wyrównany do granicy sekundy w czasie ujemnym (`computeOverdueNextTickDelayMs`) oraz pojedyncze wybudzenie raz na minutę w stanie pauzy (tylko dla górnego zegara `HH:MM`, odczytywanego raz na minutę przez `clockService.getClockSnapshot()`).
+     - Bezalokacyjna pętla odświeżania (`evaluateInto()`, pre-alokowane 1-polowe `bgArcColorProp` / `progressArcAngleProp`) wywołująca `progressArc.setProperty()` wyłącznie przy zmianie całkowitego stopnia (`toArcEndAngle`).
+     - Reużywanie widżetów widoku aktywnego timera (`timerGroup` z `bgArc`, `progressArc`, tekstami i przyciskami tworzony raz przy pierwszym otwarciu i czysto ukrywany przez `prop.VISIBLE` przy powrocie na `Home`).
    - Po `hmUI.deleteWidget()` wywoływane jest `hmUI.redraw()` w celu uniknięcia artefaktów odświeżania.
    - Bezwzględne zwalnianie wszystkich timerów (`clearInterval`), wibracji, listenerów widżetów (`removeEventListener`), gestów/klawiszy (`offGesture`/`offKey`), koronki (`offDigitalCrown`), blokady wygaszania ekranu oraz `setWakeUpRelaunch(false)` w `onDestroy()`.
    - Przechwytywanie błędów cyklu życia (`wrapAppLifecycle` / `wrapPageLifecycle` w `services/safeLifecycle.js`, przekazywane bezpośrednio do top-level `App(...)` / `Page(...)`) logujące stack trace linia po linii.
@@ -53,26 +58,28 @@ apto-timer/
     │   ├── format.js                # Formatowanie czasu (bez zbędnych zer, ujemne, 12h/24h)
     │   ├── timerEngine.js           # Postęp [0..1], kąty łuku (-90°..270°), pasek kart, animacja cyfr
     │   └── timerStore.js            # Schemat timera, presety, limit 20, sortowanie, aktywne sesje, serializacja
-    ├── services/                    # Adaptery platformowe Zepp OS 3.0 (@zos/*)
+    ├── services/                    # Adaptery platformowe Zepp OS 3.0 (@zos/*), hostowane w app.js
     │   ├── safeLifecycle.js         # Wrappery wrapAppLifecycle/wrapPageLifecycle (przechwytywanie błędów cyklu życia)
-    │   ├── appState.js              # Parsowanie parametrów nawigacji i wybudzeń z alarmu
-    │   ├── storage.js               # Warstwa LocalStorage (timery, aktywne sesje, motyw)
+    │   ├── appState.js              # Parsowanie parametrów nawigacji, dostęp do globalData i wybudzeń z alarmu
+    │   ├── runtime.js               # Lekki accessor stron do globalData.services (bez duplikacji usług w *.page.bin)
+    │   ├── px.js                    # Jednorazowo buforowany przelicznik skali px(480) / 480
+    │   ├── storage.js               # Warstwa LocalStorage z cache w globalData i odroczonym flushPending()
     │   ├── alarm.js                 # Harmonogramowanie i anulowanie alarmów @zos/alarm
-    │   ├── timerManager.js          # Orkiestracja cyklu życia wielu niezależnych timerów w tle
-    │   ├── haptic.js                # Wibracje: tap, delikatne tykanie, sekwencja 3 wibracji końca
+    │   ├── timerManager.js          # Orkiestracja cyklu życia wielu niezależnych timerów w tle + kolejka alarmów
+    │   ├── haptic.js                # Leniwy Vibrator + cache profilu getType() i izolacja właściciela strony
     │   ├── display.js               # Zarządzanie utrzymaniem ekranu i wakeUpRelaunch (@zos/display)
-    │   └── clock.js                 # Odczyt aktualnej godziny i formatu 12h/24h (@zos/sensor + @zos/settings)
+    │   └── clock.js                 # Leniwy Time + cache formatu 12h/24h (@zos/sensor + @zos/settings)
     ├── page/
     │   ├── i18n/
     │   │   ├── en-US.po             # Tłumaczenia angielskie (domyślne)
     │   │   └── pl-PL.po             # Tłumaczenia polskie
     │   └── gt/
-    │       ├── home/                # Ekran 1: Lista timerów, przyciski +/Ustawienia, overlay Edytuj/Usuń
-    │       ├── editor/              # Ekran 2: Dodawanie / Edycja timera (3 kolumny HH:MM:SS, Anuluj/OK)
-    │       ├── timer/               # Ekran 3: Aktywne odliczanie (łuk 360°, animacja cyfr, ujemny czas)
-    │       ├── settings/            # Ekran 4: Ustawienia globalne (3 przyciski: Ekran wł., Tykanie, Motyw)
-    │       ├── settings-ticking/    # Ekran 4a: Lista wyboru interwału tykania (Wył., 1..60 s)
-    │       └── settings-theme/      # Ekran 4b: Lista wyboru 1 z 10 kolorów akcentu AMOLED
+    │       ├── home/                # Strona 1: Zunifikowana Lista Timerów (VIEW_CONTAINER) + Aktywny Timer (0 ms przejścia)
+    │       ├── timer/               # Logika (*.class.js) i style (*.style.js) widoku aktywnego odliczania 360°
+    │       ├── editor/              # Strona 2: Dodawanie / Edycja timera (3 kolumny HH:MM:SS, Anuluj/OK)
+    │       ├── settings/            # Strona 3: Zunifikowane Ustawienia (Main + leniwe pod-widoki Tykanie i Motyw)
+    │       ├── settings-ticking/    # Logika (*.class.js) i style (*.style.js) pod-widoku interwału tykania
+    │       └── settings-theme/      # Logika (*.class.js) i style (*.style.js) pod-widoku 10 kolorów AMOLED
     └── tests/                       # Testy jednostkowe Node.js (`npm test`)
 ```
 
@@ -86,7 +93,7 @@ flowchart TD
         HOME["home/index.page.js\n(Lista timerów + overlay)"]
         EDITOR["editor/index.page.js\n(Dodaj / Edytuj timer)"]
         TIMER["timer/index.page.js\n(Aktywny timer 360°)"]
-        SETTINGS["settings/index.page.js\n(Ustawienia: 3 przyciski)"]
+        SETTINGS["settings/index.page.js\n(Ustawienia: 4 wiersze)"]
         SET_TICK["settings-ticking/index.page.js\n(Lista interwałów tykania)"]
         SET_THEME["settings-theme/index.page.js\n(Lista 10 kolorów motywu)"]
     end
@@ -141,9 +148,14 @@ flowchart TD
     SETTINGS --> STORAGE
     SET_TICK --> STORAGE
     SET_THEME --> STORAGE
+    HOME --> DISPLAY
+    EDITOR --> DISPLAY
     TIMER --> HAPTIC
     TIMER --> DISPLAY
     TIMER --> CLOCK
+    SETTINGS --> DISPLAY
+    SET_TICK --> DISPLAY
+    SET_THEME --> DISPLAY
 
     MGR --> STORAGE
     MGR --> ALARM
@@ -194,11 +206,13 @@ Obsługuje **wiele niezależnie działających timerów jednocześnie** oraz pe�
 {
   "themeId": "cyan",
   "keepScreenOn": false,
+  "keepOtherScreensOn": false,
   "tickIntervalSec": 0
 }
 ```
 - `themeId`: identyfikator aktywnego motywu (domyślnie `cyan` / `0x00E5FF`).
-- `keepScreenOn`: `boolean` — globalna blokada wygaszania ekranu aktywowana wyłącznie na ekranie aktywnego timera (domyślnie `false`).
+- `keepScreenOn`: `boolean` — blokada wygaszania ekranu na ekranie **aktywnego timera** (domyślnie `false`).
+- `keepOtherScreensOn`: `boolean` — oddzielna blokada wygaszania dla **pozostałych ekranów** aplikacji (lista timerów, edytor, ustawienia; domyślnie `false`).
 - `tickIntervalSec`: `0` (wyłączone, nigdy `null`), `-1` (tryb **Adaptacyjny** — tykanie w połowie pozostałego czasu z minimalnym krokiem 1 s) lub jedna z dozwolonych stałych wartości `[1, 5, 10, 15, 30, 60]` (domyślnie `0`).
 
 ---
@@ -211,8 +225,9 @@ app.js (onCreate — opcjonalny parametr wybudzenia z @zos/alarm)
   │
   ├──► Home (page/gt/home/index.page) [ekran startowy]
   │      ├── Tap "+" ──────────────────────────► Editor (mode: "create")
-  │      ├── Tap "Ustawienia" ─────────────────► Settings (3 przyciski globalne)
-  │      │      ├── Tap "Blokada ekranu" ──────► przełącznik ON/OFF (zapis natychmiastowy)
+  │      ├── Tap "Ustawienia" ─────────────────► Settings (4 przewijane wiersze)
+  │      │      ├── Tap "Ekran timera" ────────► przełącznik ON/OFF (`keepScreenOn`)
+  │      │      ├── Tap "Pozostałe ekrany" ────► przełącznik ON/OFF (`keepOtherScreensOn`, natychmiastowy)
   │      │      ├── Tap "Tykanie" ─────────────► Settings Ticking (lista: Wyłączone, 1..60 s)
   │      │      └── Tap "Motyw" ───────────────► Settings Theme (lista 10 kolorów AMOLED)
   │      ├── Tap nieaktywnej karty ────────────► Start timera + Active Timer (timerId)
@@ -227,17 +242,14 @@ app.js (onCreate — opcjonalny parametr wybudzenia z @zos/alarm)
 
 ### 6.2. Szczegóły Ekranów
 
-1. **Ekran Główny (`page/gt/home/`):**
-   - Pionowy scroll natywny (`SCROLL_MODE_FREE`) z marginesem dolnym pozwalającym wycentrować ostatni wiersz na okrągłym ekranie 480×480.
-   - Góra (`y = 62`): przyciski **Ustawienia** (po lewej, neutralny ciemny kolor) oraz **Dodaj (`+`)** (po prawej, w kolorze akcentu motywu; nieaktywny i wyszarzony przy 20 timerach).
-   - Środek (`y = 160+`): siatka kart **2 w rzędzie** (`190×116 px`, zaokrąglenie `24 px`, odstęp `16 px`), posortowana malejąco po `lastUsedAt`.
-   - Każda karta zbudowana jest z widocznego `BUTTON` (obsługującego `click_func` oraz `longpress_func`) oraz nieprzechwytujących dotyku (`setEnable(false)`) warstw:
-     - paska postępu `FILL_RECT` kurczącego się **od lewej do prawej** wraz z upływem czasu (`calculateCardProgressRect`),
-     - obramowania `STROKE_RECT`,
-     - wycentrowanego sformatowanego tekstu czasu (lub bieżącego odliczania w czasie rzeczywistym dla aktywnych timerów).
-   - Pusty stan (`0` timerów): wycentrowana ikona braku timerów i etykieta zlokalizowana.
-   - Long-press na nieaktywnej karcie blokuje scroll (`setScrollLock`) i wyświetla overlay na bieżącej pozycji scrolla (`y = -getScrollTop()`) z przyciskami **Usuń** (natychmiastowe usunięcie) i **Edytuj**. Aktywne timery ignorują long-press.
-   - **Obsługa gestu wstecz na ekranie głównym:** `Home` jest zawsze ekranem bazowym aplikacji — przechwytuje `GESTURE_RIGHT` (oraz opcjonalnie `KEY_BACK`) przez `@zos/interaction`: gdy otwarty jest overlay Edytuj/Usuń, zamyka overlay; w przeciwnym razie wywołuje `exit()` z `@zos/router`, zamykając aplikację czysto bez powrotu do starych ekranów timera pozostałych na natywnym stosie po wybudzeniu z `@zos/alarm`. Przed nawigacją do innych ekranów i w `onDestroy()` handlery są zwalniane (`offGesture`/`offKey`).
+1. **Zunifikowany Ekran Główny + Aktywny Timer (`page/gt/home/` + `page/gt/timer/*.class.js|*.style.js`):**
+   - Jedna strona routera hostuje zarówno przewijaną listę timerów (`VIEW_CONTAINER`, `scroll_enable: 1`, `z_index: 0`, zakres przewijania wyznaczony spacerem `1×1` bez pełnoekranowego overdraw `480×totalH`), jak i widok aktywnego odliczania — przejścia `Home ↔ Timer` odbywają się w obrębie tej samej strony bez `push`/`back` i bez ponownego ładowania `.page.bin`.
+   - Góra (`y = 62`): przyciski **Ustawienia** (po lewej) oraz **Dodaj (`+`)** (po prawej, kolor akcentu motywu; nieaktywny przy 20 timerach).
+   - Środek (`y = 154+`): siatka kart **2 w rzędzie** (`190×116 px`, zaokrąglenie `24 px`, odstęp `16 px`), posortowana malejąco po `lastUsedAt`.
+   - Każda nieaktywna karta jest **pojedynczym widżetem `BUTTON`** (wbudowany tekst czasu, bez osobnych warstw `FILL_RECT`, `STROKE_RECT` ani `TEXT`). Aktywne karty dodają pasek postępu `FILL_RECT` kurczący się **od lewej do prawej**, akcentowane obramowanie `STROKE_RECT` oraz widżet `TEXT` z odliczaniem na żywo (odświeżane bezalokacyjnie przez `forEachActiveCard` + `calculateCardProgressRectInto` z adaptacyjnym interwałem `200–500 ms` dobranym do najkrótszego biegnącego timera, z cache'owaniem `secKey` i `lastVisible`, podczas gdy zakończenia w tle obsługuje pojedynczy `setTimeout`).
+   - Long-press na nieaktywnej karcie blokuje `homeContainer` i wyświetla overlay na wierzchu z przyciskami **Usuń** (natychmiastowe usunięcie i przebudowa kontenera w miejscu bez `replace()`) i **Edytuj**.
+   - **Widok aktywnego timera (tworzony raz przy pierwszym otwarciu i reużywany przez `prop.VISIBLE`):** `timerGroup` (`GROUP` mieszczący natywne `bgArc`, `progressArc`, teksty i przyciski) eliminuje ciężki bufor ramki `CANVAS` oraz ponowne tworzenie widżetów przy przełączaniu `Home ↔ Timer`, gwarantując czyste ukrywanie pierścienia przy anulowaniu i powrocie do listy. Zewnętrzny łuk aktualizowany jest pojedynczym natywnym `setProperty` (`{ end_angle }`) wyłącznie przy zmianie stopnia (`toArcEndAngle`), a pętla dostosowuje częstotliwość do stanu (`16–50 ms` running z nadpróbkowaniem 2×, `1 Hz` overdue, `1/min` paused; zegar `HH:MM` odpytywany raz na minutę). Restart pierwszego aktywnego timera nie wymusza przebudowy `homeContainer`. Alarm `@zos/alarm` budzi bezpośrednio `page/gt/home/index.page`, otwierając od razu widok zakończonego timera bez przekierowań.
+   - **Gest wstecz (`GESTURE_RIGHT` / `KEY_BACK`):** z widoku timera wraca natychmiast do listy (timer biegnie w tle), z overlaya zamyka overlay, a z listy zamyka aplikację przez `exit()`.
 
 2. **Ekran Dodawania / Edycji (`page/gt/editor/`):**
    - Zablokowany scroll strony (`setScrollLock({ lock: true })`), aby gesty przeciągania w pickerach działały płynnie i jednoznacznie.
@@ -248,25 +260,22 @@ app.js (onCreate — opcjonalny parametr wybudzenia z @zos/alarm)
      - wyczuwalne, symulujące fizyczne przełączanie wibracje przy zmianie liczby (`haptic.scrollTick()`, cooldown `75 ms`, `STRONG_CROWN` / `KEYCODE_CLICK` / `SPULSE_CROWN` na API 3.6+ oraz krótki 22 ms impuls `VIBRATOR_SCENE_SHORT_LIGHT` na API 3.0) bez kolejkowania.
    - **Dół ekranu (wypełniające dolną część okręgu):** powiększone, symetryczne przyciski z powiększonymi ikonami (`48×48 px`) — **Anuluj** (`ic_close_lg.png`) i **OK** (`ic_check_*_lg.png` — wyłączony dla `0:00:00` przez przełączanie `prop.VISIBLE` wariantów `okBtnEnabled`/`okBtnDisabled`).
 
-3. **Ekran Aktywnego Timera (`page/gt/timer/`):**
-   - Zewnętrzny pełny łuk rysowany subpikselowo na `widget.CANVAS` (`480×480`, środek `(240, 240)`, pierścień `r = 223..237 px`, grubość `14 px`, fallback na `widget.ARC`), aktualizowany przyrostowo co `0.20°` (~0,8 px) bez alokacji obiektów i bez czyszczenia całego ekranu — eliminuje schodkowanie `1°` (~4 px) widoczne przy długich timerach (2 min, 5 min+), zachowując płynność ~60 FPS (`16 ms`) i brak odczytów `LocalStorage` w pętli, gdy nie działa inny timer.
+3. **Ekran Aktywnego Timera (`page/gt/timer/*.class.js|*.style.js`, hostowany w `page/gt/home/index.page.js`):**
+   - Zewnętrzny pełny łuk rysowany natywnie dwoma widżetami `widget.ARC` (`bgArc` dla tła ścieżki / koloru czerwonego overdue oraz `progressArc` dla postępu akcentu, `480×480`, `radius = 226 px`, `line_width = 14 px`) bez alokacji bufora bitmapowego `CANVAS`. Pętla odświeżania startuje po `16 ms` i adaptacyjnie dobiera interwał z nadpróbkowaniem 2× względem kroku `1°` (`16–50 ms` przez `computeAdaptiveFrameIntervalMs`, `1 Hz` w czasie ujemnym, `1/min` w pauzie), wywołując natywne `progressArc.setProperty` z pre-alokowanym `{ end_angle }` wyłącznie przy zmianie stopnia (`toArcEndAngle`).
    - Góra tarczy: powiększony wskaźnik aktualnej godziny systemowej (`34 px`, 12h/24h z buforowanym formatem w `services/clock.js`).
    - Środek: powiększony licznik czasu (do `104 px`) aktualizowany bezpośrednio (bez animacji cyfr) oraz mniejszy podpis z pierwotną długością timera bez wiodących zer (np. `0:30`, `5:00`, `3:00:00`).
    - Dół tarczy: dwa powiększone przyciski (`152×98 px`, ikony `48×48 px`) obok siebie — **Anuluj** (wyraźne szare tło `0x4a4a52`, `ic_close_lg.png`, zatrzymuje, resetuje i wraca do listy) oraz **Pauza / Wznów / Reset** (`ic_pause_*_lg.png` / `ic_play_*_lg.png`; po osiągnięciu zera zamienia się w przycisk **Reset** z odbitą w poziomie ikoną `ic_restart_*_lg.png` ze strzałką w lewo, który natychmiast uruchamia timer od nowa z pełnym czasem i ponownym uzbrojeniem alarmu).
-   - **Keep screen on i wybudzanie:** globalne ustawienie `keepScreenOn` aktywne wyłącznie na tym ekranie, gdy `settings.keepScreenOn === true` (przywracane w `onDestroy()`); przy wyłączonej blokadzie włączane jest `setWakeUpRelaunch({ relaunch: true })`, aby po zgaśnięciu ekranu ponowne wybudzenie zegarka wracało na aktywny licznik (resetowane przy anulowaniu / w `onDestroy()`).
+   - **Keep screen on i wybudzanie:** blokada wygaszania ekranu jest rozdzielona na dwa niezależne ustawienia — `keepScreenOn` dla widoku **aktywnego timera** oraz `keepOtherScreensOn` dla **pozostałych ekranów** (`home`, `editor`, `settings` wraz z pod-widokami); `display.applyKeepScreenOn(...)` jest synchronizowane przy każdym wejściu na ekran/widok (`Home ↔ Timer`, `Editor`, `Settings`) oraz natychmiast po przełączeniu `keepOtherScreensOn` w Ustawieniach (z pełnym zwolnieniem w `App.onDestroy()`). Dodatkowo na widoku aktywnego timera przy wyłączonym `keepScreenOn` włączane jest `setWakeUpRelaunch({ relaunch: true })`, aby po zgaśnięciu ekranu ponowne wybudzenie zegarka wracało na aktywny licznik (resetowane przy zamknięciu widoku / w `onDestroy()`).
    - **Tykanie:** aktywne wyłącznie na tym ekranie podczas trwającego odliczania dodatniego (`remainingMs > 0`) i gdy globalne `settings.tickIntervalSec !== 0`; w trybie stałym wywołuje lekki impuls co `tickIntervalSec` sekund, a w trybie **Adaptacyjnym** (`-1`) w połowie pozostałego czasu (`T/2, T/4, ...`) aż do osiągnięcia progu 1 s (poniżej bez tykania).
    - **Zakończenie odliczania:** sekwencja **3 pełnych, szybkich pojedynczych wibracji bez nakładania** (na API 3.6+ pojedyncze wywołanie sprzętowej sekwencji `[CONTINUOUS 250 ms, PAUSE 150 ms, CONTINUOUS 250 ms, PAUSE 150 ms, CONTINUOUS 250 ms]`, na API 3.0 3× `VIBRATOR_SCENE_DURATION` (600 ms) co `750 ms` = `150 ms` czystej przerwy) realizowana przez `services/haptic.js` i kontynuacja liczenia w wartościach ujemnych (`-0:01`, `-0:05`...) do naciśnięcia **Anuluj** lub **Reset**.
    - **Ochrona przed ponownym uruchomieniem i duplikacją stosu:** `TimerPage.onInit()` zawsze konsumuje `globalData.alarmParam`, a `TimerPage.build()` nigdy nie uruchamia timera automatycznie przy braku aktywnej sesji (`resolveTimerEntryAction` przekierowuje natychmiast na `Home`). Dla ekranów wywołanych z `@zos/alarm` lub spoza `Home` (`returnToHome: true`) zarówno **Anuluj**, jak i gest wstecz (`GESTURE_RIGHT`) przenoszą bezpośrednio na `Home` przez `replace`.
 
-4. **Ekran Ustawień (`page/gt/settings/`) i Ekrany Podrzędne:**
-   - Czysto czarne tło AMOLED (`0x000000`) i powiększona typografia (`32–34 px` nagłówki, `28–30 px` etykiety opcji).
-   - Każdy z 3 ekranów ustawień posiada stały, pełnoszerokościowy **przycisk powrotu** wypełniający całą dolną część ekranu (`x = 0, y = 382, w = 480, h = 98`, ikona `ic_back_lg.png`, wywołujący `back()` z `@zos/router`), dzięki czemu powrót nie wymaga gestu przesunięcia. Na pod-ekranach przewijanych lista znajduje się w `VIEW_CONTAINER` (`h = 382, scroll_enable = 1, modal = 0`) nad przypiętym dolnym przyciskiem powrotu.
-   - **Główny ekran Ustawień (`page/gt/settings/`):** zablokowany scroll, 3 symetryczne przyciski dopasowane do okrągłego ekranu 480×480 oraz dolny przycisk powrotu:
-     1. **Blokada ekranu** — przełącznik ON/OFF z płynną animacją gałki (`FILL_RECT`), pojedynczą średnio-silną haptyką (`haptic.toggle()`) i natychmiastowym zapisem w `LocalStorage`.
-     2. **Tykanie** — wyświetla aktualną wartość (`Wył.`, `Adaptacyjny` lub `<N>s`) i przechodzi do `page/gt/settings-ticking/`.
-     3. **Motyw** — wyświetla podgląd aktywnego koloru i przechodzi do `page/gt/settings-theme/`.
-   - **Wybór interwału tykania (`page/gt/settings-ticking/`):** przewijana w `VIEW_CONTAINER` lista wartości (`Wyłączone`, `Adaptacyjny`, `1 s`, `5 s`, `10 s`, `15 s`, `30 s`, `60 s`) z natychmiastowym zapisem, pojedynczą średnio-silną haptyką (`haptic.toggle()`), zaznaczeniem przez `setProperty` i dolnym przyciskiem powrotu.
-   - **Wybór motywu (`page/gt/settings-theme/`):** przewijana w `VIEW_CONTAINER` lista 10 predefiniowanych motywów kolorystycznych AMOLED z podglądem koloru, nazwą, pojedynczą średnio-silną haptyką (`haptic.toggle()`), zaznaczeniem aktywnego motywu i dolnym przyciskiem powrotu.
+4. **Zunifikowany Ekran Ustawień (`page/gt/settings/` + logika/style z `settings-ticking/` i `settings-theme/`):**
+   - Czysto czarne tło AMOLED (`0x000000`), powiększona typografia (`32–34 px` nagłówki, `25–30 px` etykiety opcji) oraz **jedna strona routera** przełączająca natychmiast (~0 ms) między przewijanym głównym widokiem (`VIEW_CONTAINER`) a leniwie tworzonymi pod-widokami przewijanymi w `VIEW_CONTAINER` (`h = 382, scroll_enable = 1, modal = 0`).
+   - Wspólny, pełnoszerokościowy dolny **przycisk powrotu** (`x = 0, y = 382, w = 480, h = 98`, ikona `ic_back_lg.png`) oraz przechwytywanie gestu `GESTURE_RIGHT`/`KEY_BACK` wraca z pod-widoku do głównych Ustawień lub z głównych Ustawień do `Home` (`back()`).
+   - **Widok główny:** 4 przewijane wiersze (**Ekran timera — Nie usypiaj ekranu** z animowaną gałką dla `keepScreenOn`, **Pozostałe ekrany — Nie usypiaj ekranu** z animowaną gałką i natychmiastowym `display.applyKeepScreenOn` dla `keepOtherScreensOn`, **Tykanie**, **Motyw**).
+   - **Pod-widok Tykanie (`settings-ticking/index.class.js` + `index.style.js`):** przewijana lista (`Wyłączone`, `Adaptacyjny`, `1 s`..`60 s`) ze współdzieloną ramką zaznaczenia i pojedynczą przesuwaną ikoną znacznika.
+   - **Pod-widok Motyw (`settings-theme/index.class.js` + `index.style.js`):** przewijana lista 10 motywów AMOLED ze współdzieloną ramką zaznaczenia, pojedynczą przesuwaną ikoną znacznika i odroczoną synchronizacją kolorów akcentu w ukrytym widoku głównym / tykaniu dopiero przy powrocie do nich (`mainThemeDirty` / `tickingThemeDirty`).
 
 ---
 

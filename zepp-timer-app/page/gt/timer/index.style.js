@@ -3,7 +3,7 @@
  * Amazfit Balance: 480x480 round AMOLED, center (240, 240), pure black background (0x000000).
  */
 import * as hmUI from "@zos/ui";
-import { px } from "@zos/utils";
+import { px } from "../../../services/px.js";
 
 export const SCREEN_SIZE = px(480);
 export const CENTER_X = SCREEN_SIZE / 2;
@@ -30,15 +30,6 @@ export const RING_STYLE = {
   line_width: px(14),
   start_angle: -90,
   end_angle: 270
-};
-
-export const RING_CANVAS_GEOMETRY = {
-  CX: CENTER_X,
-  CY: CENTER_Y,
-  INNER_R: px(223),
-  OUTER_R: px(237),
-  ERASE_INNER_R: px(220),
-  ERASE_OUTER_R: px(240)
 };
 
 export const TIMER_LAYOUT = {

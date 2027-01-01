@@ -3,7 +3,11 @@
  * Zero @zos/* imports — 100% testable in Node.js.
  */
 
-import { formatDurationSec, formatCountdownMs } from "../../../utils/format.js";
+import {
+  formatDurationSec,
+  formatCountdownMs,
+  getCountdownSecKey
+} from "../../../utils/format.js";
 import {
   calculateProgress,
   calculateEndAngleFromMs,
@@ -86,6 +90,10 @@ export class ActiveTimerLogic {
 
     // Initialize last tick bucket so opening an already-running timer doesn't spuriously tick immediately
     this.lastTickBucket = this.computeTickBucket(initialRemaining);
+
+    // Cache formatted countdown string by displayed second so 60 FPS ticks avoid string allocations
+    this.lastFormattedSecKey = null;
+    this.lastFormattedTime = "";
   }
 
   get isRunning() {
@@ -153,13 +161,24 @@ export class ActiveTimerLogic {
     this.lastTickBucket = this.computeTickBucket(remainingMs);
   }
 
+  getCachedFormattedTime(remainingMs) {
+    const secKey = getCountdownSecKey(remainingMs);
+    if (secKey !== this.lastFormattedSecKey) {
+      this.lastFormattedSecKey = secKey;
+      this.lastFormattedTime = formatCountdownMs(remainingMs);
+    }
+    return this.lastFormattedTime;
+  }
+
   /**
-   * Evaluates current timer state at timestamp nowMs and returns a full view projection.
+   * Evaluates current timer state at timestamp nowMs into a caller-provided object
+   * to avoid per-frame object allocations in embedded animation loops.
    *
    * @param {number} [nowMs=Date.now()]
+   * @param {Object} [out={}]
    * @returns {Object}
    */
-  evaluate(nowMs = Date.now()) {
+  evaluateInto(nowMs = Date.now(), out = {}) {
     const remainingMs = computeSessionRemainingMs(this.session, nowMs);
     const isRunning = this.session.state === SESSION_STATE.RUNNING;
     const isPaused = this.session.state === SESSION_STATE.PAUSED;
@@ -174,7 +193,7 @@ export class ActiveTimerLogic {
       DEFAULT_SWEEP_ANGLE
     );
 
-    const formattedTime = formatCountdownMs(remainingMs);
+    const formattedTime = this.getCachedFormattedTime(remainingMs);
 
     // Finish alert fires ONCE when reaching 0 (or if launched directly via alarm / background claim)
     let shouldFinishVibrate = false;
@@ -199,20 +218,29 @@ export class ActiveTimerLogic {
       }
     }
 
-    return {
-      state: this.session.state,
-      isRunning,
-      isPaused,
-      isOverdue,
-      secondaryAction,
-      remainingMs,
-      totalDurationMs: this.totalDurationMs,
-      progress,
-      endAngle,
-      formattedTime,
-      originalDurationText: this.originalDurationText,
-      shouldFinishVibrate,
-      shouldTickVibrate
-    };
+    out.state = this.session.state;
+    out.isRunning = isRunning;
+    out.isPaused = isPaused;
+    out.isOverdue = isOverdue;
+    out.secondaryAction = secondaryAction;
+    out.remainingMs = remainingMs;
+    out.totalDurationMs = this.totalDurationMs;
+    out.progress = progress;
+    out.endAngle = endAngle;
+    out.formattedTime = formattedTime;
+    out.originalDurationText = this.originalDurationText;
+    out.shouldFinishVibrate = shouldFinishVibrate;
+    out.shouldTickVibrate = shouldTickVibrate;
+    return out;
+  }
+
+  /**
+   * Evaluates current timer state at timestamp nowMs and returns a fresh view projection.
+   *
+   * @param {number} [nowMs=Date.now()]
+   * @returns {Object}
+   */
+  evaluate(nowMs = Date.now()) {
+    return this.evaluateInto(nowMs, {});
   }
 }

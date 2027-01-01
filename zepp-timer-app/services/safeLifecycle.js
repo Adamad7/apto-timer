@@ -2,12 +2,21 @@
  * Lifecycle error-capture helpers for Zepp OS App() and Page() configs.
  * Always pass the returned object directly to top-level App(...) / Page(...) in entry files
  * so the Zepp OS bundler/runtime registers the app and pages properly.
+ * Logger is lazily instantiated only if an actual lifecycle error occurs.
  */
 import { log as Logger } from "@zos/utils";
 
-const logger = Logger.getLogger("apto-lifecycle");
+let cachedLogger = null;
+
+function getLogger() {
+  if (!cachedLogger) {
+    cachedLogger = Logger.getLogger("apto-lifecycle");
+  }
+  return cachedLogger;
+}
 
 function logLifecycleError(scope, hookName, error) {
+  const logger = getLogger();
   logger.error(`Lifecycle error in ${scope}.${hookName}: ${String(error)}`);
   if (error && typeof error.stack === "string") {
     const lines = error.stack.split(/\n/);

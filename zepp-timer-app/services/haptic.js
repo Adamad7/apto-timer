@@ -15,7 +15,15 @@ import {
 } from "@zos/sensor";
 import { log as Logger } from "@zos/utils";
 
-const logger = Logger.getLogger("apto-haptic");
+import { getAppGlobalData } from "./appState.js";
+
+let cachedLogger = null;
+function warn(msg, err) {
+  if (!cachedLogger) {
+    cachedLogger = Logger.getLogger("apto-haptic");
+  }
+  cachedLogger.warn(msg, err);
+}
 
 const FINISH_PULSE_COUNT = 3;
 const FINISH_NATIVE_PULSE_MS = 250;
@@ -34,6 +42,8 @@ const TOGGLE_FALLBACK_CUTOFF_MS = 45;
 class HapticService {
   constructor() {
     this.vibrator = null;
+    this.initialized = false;
+    this.activeOwner = null;
     this.sequenceTimer = null;
     this.pulseStopTimer = null;
     this.remainingPulses = 0;
@@ -46,16 +56,31 @@ class HapticService {
     this.tickPulseAction = null;
     this.finishPulseAction = null;
     this.finishSequenceAction = null;
-    this.init();
   }
 
-  init() {
+  ensureInitialized() {
+    if (this.initialized) {
+      return this.vibrator !== null;
+    }
+    this.initialized = true;
     try {
       this.vibrator = new Vibrator();
     } catch (e) {
-      logger.warn("Vibrator sensor initialization fallback:", e);
+      warn("Vibrator sensor initialization fallback:", e);
       this.vibrator = null;
-      return;
+      return false;
+    }
+
+    const globalData = getAppGlobalData();
+    if (globalData && globalData.hapticProfile) {
+      const p = globalData.hapticProfile;
+      this.scrollPulseAction = p.scrollPulseAction;
+      this.tapPulseAction = p.tapPulseAction;
+      this.togglePulseAction = p.togglePulseAction;
+      this.tickPulseAction = p.tickPulseAction;
+      this.finishPulseAction = p.finishPulseAction;
+      this.finishSequenceAction = p.finishSequenceAction;
+      return true;
     }
 
     // Use native linear-motor scenes (API 3.6+) when exposed by device firmware
@@ -151,6 +176,19 @@ class HapticService {
         this.finishSequenceAction = null;
       }
     }
+
+    if (globalData) {
+      globalData.hapticProfile = {
+        scrollPulseAction: this.scrollPulseAction,
+        tapPulseAction: this.tapPulseAction,
+        togglePulseAction: this.togglePulseAction,
+        tickPulseAction: this.tickPulseAction,
+        finishPulseAction: this.finishPulseAction,
+        finishSequenceAction: this.finishSequenceAction
+      };
+    }
+
+    return true;
   }
 
   clearPulseStopTimer() {
@@ -198,7 +236,7 @@ class HapticService {
         }, cutoffMs);
       }
     } catch (e) {
-      logger.warn("Haptic vibration error:", e);
+      warn("Haptic vibration error:", e);
     }
   }
 
@@ -226,7 +264,7 @@ class HapticService {
         return;
       }
     } catch (e) {
-      logger.warn("Haptic action fallback:", e);
+      warn("Haptic action fallback:", e);
     }
     this.triggerFallbackMode(fallbackMode, fallbackCutoffMs);
   }
@@ -234,13 +272,14 @@ class HapticService {
   /**
    * Crisp, physical-switch-like detent tick for changing numbers in the timer editor.
    */
-  scrollTick() {
-    if (!this.vibrator) return;
+  scrollTick(owner = null) {
+    if (!this.ensureInitialized()) return;
     const now = Date.now();
     if (now - this.lastScrollPulseAt < SCROLL_HAPTIC_COOLDOWN_MS) {
       return;
     }
     this.lastScrollPulseAt = now;
+    this.activeOwner = owner;
     this.triggerAction(
       this.scrollPulseAction,
       VIBRATOR_SCENE_SHORT_LIGHT,
@@ -251,13 +290,14 @@ class HapticService {
   /**
    * Soft single vibration for general UI button interactions (create, start, navigate).
    */
-  tap() {
-    if (!this.vibrator) return;
+  tap(owner = null) {
+    if (!this.ensureInitialized()) return;
     const now = Date.now();
     if (now - this.lastTapPulseAt < TAP_HAPTIC_COOLDOWN_MS) {
       return;
     }
     this.lastTapPulseAt = now;
+    this.activeOwner = owner;
     this.triggerAction(
       this.tapPulseAction,
       VIBRATOR_SCENE_SHORT_LIGHT,
@@ -268,13 +308,14 @@ class HapticService {
   /**
    * Single medium-strong vibration for Settings switches and option changes.
    */
-  toggle() {
-    if (!this.vibrator) return;
+  toggle(owner = null) {
+    if (!this.ensureInitialized()) return;
     const now = Date.now();
     if (now - this.lastTogglePulseAt < TOGGLE_HAPTIC_COOLDOWN_MS) {
       return;
     }
     this.lastTogglePulseAt = now;
+    this.activeOwner = owner;
     this.triggerAction(
       this.togglePulseAction,
       VIBRATOR_SCENE_SHORT_MIDDLE,
@@ -285,8 +326,9 @@ class HapticService {
   /**
    * Gentle vibration for periodic ticking while viewing an active timer.
    */
-  tick() {
-    if (!this.vibrator) return;
+  tick(owner = null) {
+    if (!this.ensureInitialized()) return;
+    this.activeOwner = owner;
     this.triggerAction(
       this.tickPulseAction,
       VIBRATOR_SCENE_SHORT_LIGHT,
@@ -299,8 +341,9 @@ class HapticService {
    * - API 3.6+: ONE native hardware sequence ([CONTINUOUS 250ms, PAUSE 150ms, ...]).
    * - API 3.0 fallback: 3x VIBRATOR_SCENE_DURATION (600ms) spaced 750ms apart (150ms clean silence).
    */
-  finishSequence() {
-    if (!this.vibrator) return;
+  finishSequence(owner = null) {
+    if (!this.ensureInitialized()) return;
+    this.activeOwner = owner;
     this.stopSequenceTimer();
     this.clearPulseStopTimer();
 
@@ -313,7 +356,7 @@ class HapticService {
         this.vibrator.start(this.finishSequenceAction);
         return;
       } catch (e) {
-        logger.warn("Haptic native finish sequence fallback:", e);
+        warn("Haptic native finish sequence fallback:", e);
       }
     }
 
@@ -352,7 +395,7 @@ class HapticService {
       try {
         clearInterval(this.sequenceTimer);
       } catch (e) {
-        logger.warn("Haptic sequence clearInterval error:", e);
+        warn("Haptic sequence clearInterval error:", e);
       }
       this.sequenceTimer = null;
     }
@@ -361,8 +404,16 @@ class HapticService {
 
   /**
    * Stops any active vibration and cancels pending finish sequence and cutoff timers.
+   * When an owner tag is provided, skips stopping if another page has already taken ownership
+   * (prevents an outgoing page's onDestroy from canceling a newly opened page's finish alert).
+   *
+   * @param {string|null} [owner=null]
    */
-  stop() {
+  stop(owner = null) {
+    if (owner && this.activeOwner && this.activeOwner !== owner) {
+      return;
+    }
+    this.activeOwner = null;
     this.stopSequenceTimer();
     this.clearPulseStopTimer();
     this.lastScrollPulseAt = 0;
@@ -374,7 +425,7 @@ class HapticService {
         this.vibrator.stop();
       }
     } catch (e) {
-      logger.warn("Haptic stop error:", e);
+      warn("Haptic stop error:", e);
     }
   }
 }

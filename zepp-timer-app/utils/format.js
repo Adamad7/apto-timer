@@ -35,6 +35,26 @@ export function formatDurationSec(totalSeconds) {
 }
 
 /**
+ * Returns an integer cache key representing the displayed countdown second for remainingMs,
+ * matching formatCountdownMs() rounding rules so UI loops skip string allocation when unchanged.
+ *
+ * @param {number} remainingMs
+ * @returns {number}
+ */
+export function getCountdownSecKey(remainingMs) {
+  if (typeof remainingMs !== "number" || !Number.isFinite(remainingMs)) {
+    return 0;
+  }
+  if (remainingMs > 0) {
+    return Math.ceil(remainingMs / 1000);
+  }
+  if (remainingMs > -1000) {
+    return 0;
+  }
+  return -Math.floor(Math.abs(remainingMs) / 1000);
+}
+
+/**
  * Formats countdown milliseconds supporting positive, zero, and negative (overdue) values.
  *  - remainingMs > 0:              Math.ceil(remainingMs / 1000) -> "0:30", "5:00", "3:00:00"
  *  - -1000 < remainingMs <= 0:     "0:00"

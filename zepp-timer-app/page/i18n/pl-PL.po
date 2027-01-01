@@ -17,7 +17,13 @@ msgid "editor_edit_title"
 msgstr "Edytuj timer"
 
 msgid "opt_keep_screen_on"
-msgstr "Blokada ekranu"
+msgstr "Ekran timera"
+
+msgid "opt_keep_other_screens_on"
+msgstr "Pozostałe ekrany"
+
+msgid "opt_keep_screen_on_sub"
+msgstr "Nie usypiaj ekranu"
 
 msgid "opt_ticking"
 msgstr "Tykanie"

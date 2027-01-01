@@ -7,12 +7,13 @@ import { ThemeSettingsLogic } from "../page/gt/settings-theme/index.class.js";
 import { ALLOWED_TICK_INTERVALS, TICK_INTERVAL_ADAPTIVE } from "../utils/timerStore.js";
 
 describe("page/gt/settings/index.class - SettingsScreenLogic", () => {
-  it("loads global settings, toggles keepScreenOn, and exposes ticking/theme summaries", () => {
+  it("loads global settings, toggles keepScreenOn & keepOtherScreensOn independently, and exposes ticking/theme summaries", () => {
     const logic = new SettingsScreenLogic({
-      settings: { themeId: "amber", keepScreenOn: false, tickIntervalSec: 10 }
+      settings: { themeId: "amber", keepScreenOn: false, keepOtherScreensOn: false, tickIntervalSec: 10 }
     });
     assert.equal(logic.selectedTheme.id, "amber");
     assert.equal(logic.keepScreenOn, false);
+    assert.equal(logic.keepOtherScreensOn, false);
     assert.equal(logic.isTickingEnabled, true);
     assert.deepEqual(logic.getTickingSummary(), {
       enabled: true,
@@ -22,17 +23,43 @@ describe("page/gt/settings/index.class - SettingsScreenLogic", () => {
     });
 
     assert.equal(logic.toggleKeepScreenOn(), true);
+    assert.equal(logic.keepOtherScreensOn, false);
     assert.deepEqual(logic.getSettingsPayload(), {
       themeId: "amber",
       keepScreenOn: true,
+      keepOtherScreensOn: false,
       tickIntervalSec: 10
     });
 
+    assert.equal(logic.toggleKeepOtherScreensOn(), true);
+    assert.equal(logic.keepScreenOn, true);
+    assert.deepEqual(logic.getSettingsPayload(), {
+      themeId: "amber",
+      keepScreenOn: true,
+      keepOtherScreensOn: true,
+      tickIntervalSec: 10
+    });
+
+    assert.equal(logic.toggleKeepScreenOn(), false);
+    assert.equal(logic.keepOtherScreensOn, true);
+
+    // Sub-view routing and direct state sync for unified Settings page
+    assert.equal(logic.activeView, "main");
+    assert.equal(logic.getBackAction(), "exit_settings");
+    assert.equal(logic.openView("ticking"), "ticking");
+    assert.equal(logic.getBackAction(), "return_main");
+    assert.equal(logic.setTickIntervalSec(30), 30);
+    assert.equal(logic.openView("theme"), "theme");
+    assert.equal(logic.setThemeId("coral").id, "coral");
+    assert.equal(logic.openView("main"), "main");
+    assert.equal(logic.getBackAction(), "exit_settings");
+
     // Adaptive ticking summary
     const adaptive = new SettingsScreenLogic({
-      settings: { themeId: "mint", keepScreenOn: false, tickIntervalSec: TICK_INTERVAL_ADAPTIVE }
+      settings: { themeId: "mint", keepScreenOn: false, keepOtherScreensOn: true, tickIntervalSec: TICK_INTERVAL_ADAPTIVE }
     });
     assert.equal(adaptive.isTickingEnabled, true);
+    assert.equal(adaptive.keepOtherScreensOn, true);
     assert.deepEqual(adaptive.getTickingSummary(), {
       enabled: true,
       isAdaptive: true,
@@ -44,6 +71,7 @@ describe("page/gt/settings/index.class - SettingsScreenLogic", () => {
     const fallback = new SettingsScreenLogic({ settings: null });
     assert.equal(fallback.selectedTheme.id, "cyan");
     assert.equal(fallback.keepScreenOn, false);
+    assert.equal(fallback.keepOtherScreensOn, false);
     assert.deepEqual(fallback.getTickingSummary(), {
       enabled: false,
       isAdaptive: false,

@@ -17,6 +17,12 @@ msgid "editor_edit_title"
 msgstr "Edit Timer"
 
 msgid "opt_keep_screen_on"
+msgstr "Timer screen"
+
+msgid "opt_keep_other_screens_on"
+msgstr "Other screens"
+
+msgid "opt_keep_screen_on_sub"
 msgstr "Keep screen on"
 
 msgid "opt_ticking"

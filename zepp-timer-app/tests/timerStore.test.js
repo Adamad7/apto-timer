@@ -15,6 +15,7 @@ import {
   addTimer,
   updateTimer,
   deleteTimer,
+  isTimerAlreadyFirst,
   touchTimerLastUsed,
   parseSessionsPayload,
   createRunningSession,
@@ -22,6 +23,8 @@ import {
   pauseSession,
   resumeSession,
   findDueFinishedSessions,
+  findEarliestDueSessionId,
+  findNextDueDelayMs,
   computeAlarmDelaySec,
   ALARM_FOREGROUND_GRACE_SEC,
   parseSettingsPayload
@@ -106,8 +109,23 @@ describe("utils/timerStore - presets, schema validation & limits", () => {
 
   it("updates, deletes, and re-sorts timers by lastUsedAt", () => {
     const initial = createDefaultTimers(1000);
+    assert.equal(isTimerAlreadyFirst(initial, "preset-30s"), true);
+    assert.equal(isTimerAlreadyFirst(initial, "preset-5m"), false);
+    assert.equal(isTimerAlreadyFirst([], "preset-30s"), false);
+    assert.equal(
+      isTimerAlreadyFirst(
+        [
+          { id: "a", durationSec: 30, lastUsedAt: 500 },
+          { id: "b", durationSec: 60, lastUsedAt: 500 }
+        ],
+        "a"
+      ),
+      false
+    );
+
     const touched = touchTimerLastUsed(initial, "preset-5m", 5000);
     assert.equal(touched[0].id, "preset-5m");
+    assert.equal(isTimerAlreadyFirst(touched, "preset-5m"), true);
 
     const edited = updateTimer(touched, "preset-1m", {
       durationSec: 90
@@ -159,21 +177,34 @@ describe("utils/timerStore - active sessions, global settings & background recov
       due.map((s) => s.timerId),
       ["b", "a"]
     );
+    assert.equal(findEarliestDueSessionId(map, 6000), "b");
+    assert.equal(findEarliestDueSessionId(map, 6000, "b"), "a");
+    assert.equal(findEarliestDueSessionId(map, 2500), null);
+    assert.equal(findEarliestDueSessionId(null, 6000), null);
+
+    // Exact delay until next background timer reaches 0 (single setTimeout scheduling)
+    assert.equal(findNextDueDelayMs(map, 2500), 500); // b ends at 3000
+    assert.equal(findNextDueDelayMs(map, 2500, "b"), 2500); // excluding b -> a ends at 5000
+    assert.equal(findNextDueDelayMs(map, 6000), 0); // already overdue -> 0ms
+    assert.equal(findNextDueDelayMs({ c: map.c, d: map.d }, 1000), null); // only fired/paused -> null
+    assert.equal(findNextDueDelayMs(null, 1000), null);
 
     assert.deepEqual(parseSessionsPayload("invalid"), {});
     assert.deepEqual(parseSettingsPayload("invalid"), createDefaultSettings());
     assert.deepEqual(parseSettingsPayload(null), {
       themeId: "cyan",
       keepScreenOn: false,
+      keepOtherScreensOn: false,
       tickIntervalSec: 0
     });
     // Legacy settings with only themeId upgrade cleanly
     assert.deepEqual(parseSettingsPayload(JSON.stringify({ themeId: "coral" })), {
       themeId: "coral",
       keepScreenOn: false,
+      keepOtherScreensOn: false,
       tickIntervalSec: 0
     });
-    // Full global settings payload with invalid tickIntervalSec sanitized to 0
+    // Legacy settings with keepScreenOn but without keepOtherScreensOn default keepOtherScreensOn to false
     assert.deepEqual(
       parseSettingsPayload(
         JSON.stringify({ themeId: "mint", keepScreenOn: true, tickIntervalSec: 15 })
@@ -181,22 +212,36 @@ describe("utils/timerStore - active sessions, global settings & background recov
       {
         themeId: "mint",
         keepScreenOn: true,
+        keepOtherScreensOn: false,
         tickIntervalSec: 15
       }
     );
+    // Full global settings payload with both screen wake-lock flags and invalid tickIntervalSec sanitized to 0
     assert.deepEqual(
-      parseSettingsPayload({ themeId: "unknown", keepScreenOn: 1, tickIntervalSec: null }),
+      parseSettingsPayload({
+        themeId: "unknown",
+        keepScreenOn: 1,
+        keepOtherScreensOn: 1,
+        tickIntervalSec: null
+      }),
       {
         themeId: "cyan",
         keepScreenOn: true,
+        keepOtherScreensOn: true,
         tickIntervalSec: 0
       }
     );
     assert.deepEqual(
-      parseSettingsPayload({ themeId: "amber", keepScreenOn: false, tickIntervalSec: TICK_INTERVAL_ADAPTIVE }),
+      parseSettingsPayload({
+        themeId: "amber",
+        keepScreenOn: false,
+        keepOtherScreensOn: true,
+        tickIntervalSec: TICK_INTERVAL_ADAPTIVE
+      }),
       {
         themeId: "amber",
         keepScreenOn: false,
+        keepOtherScreensOn: true,
         tickIntervalSec: TICK_INTERVAL_ADAPTIVE
       }
     );

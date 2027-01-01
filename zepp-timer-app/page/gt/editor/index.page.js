@@ -7,13 +7,14 @@
  *  - Large icon-only Cancel & OK buttons filling the bottom area
  */
 import * as hmUI from "@zos/ui";
-import { back, push } from "@zos/router";
+import { back } from "@zos/router";
 import { setScrollLock } from "@zos/page";
 import { onDigitalCrown, offDigitalCrown, KEY_HOME } from "@zos/interaction";
 import { getText } from "@zos/i18n";
-import { log as Logger, px } from "@zos/utils";
 
 import { wrapPageLifecycle } from "../../../services/safeLifecycle.js";
+import { getServices } from "../../../services/runtime.js";
+import { px } from "../../../services/px.js";
 
 import {
   TimerEditorLogic,
@@ -21,20 +22,17 @@ import {
   computeColumnDragSteps
 } from "./index.class.js";
 import {
-  SCREEN_SIZE,
   EDITOR_COLORS,
   EDITOR_LAYOUT,
   CENTER_ALIGN
 } from "./index.style.js";
-import { storage } from "../../../services/storage.js";
-import { timerManager } from "../../../services/timerManager.js";
-import { haptic } from "../../../services/haptic.js";
-import { parseRouteParams } from "../../../services/appState.js";
-import { isLightColor, dimColor } from "../../../utils/themes.js";
+import {
+  setPendingRouteParams,
+  consumePendingRouteParams
+} from "../../../services/appState.js";
+import { isLightColor, dimColor, getThemeById } from "../../../utils/themes.js";
 
-const logger = Logger.getLogger("apto-editor-page");
-
-const MONITOR_INTERVAL_MS = 500;
+const PAGE_OWNER = "EditorPage";
 const SCALED_TOUCH_DRAG_STEP_Y_PX = px(TOUCH_DRAG_STEP_Y_PX);
 
 function disableTouch(widget) {
@@ -45,13 +43,16 @@ function disableTouch(widget) {
 
 Page(wrapPageLifecycle("EditorPage", {
   state: {
+    services: null,
     params: {},
     logic: null,
     theme: null,
     colWidgets: [],
+    colDisplayBuf: null,
     okBtnEnabled: null,
     okBtnDisabled: null,
     okIcon: null,
+    lastCanSave: false,
     widgetListeners: [],
     dragColState: null,
     crownActive: false,
@@ -60,8 +61,11 @@ Page(wrapPageLifecycle("EditorPage", {
   },
 
   onInit(rawParams) {
-    this.state.params = parseRouteParams(rawParams);
+    this.state.services = getServices();
+    this.state.params = consumePendingRouteParams(rawParams);
     this.state.colWidgets = [];
+    this.state.colDisplayBuf = {};
+    this.state.lastCanSave = false;
     this.state.widgetListeners = [];
     this.state.dragColState = null;
     this.state.crownActive = false;
@@ -70,7 +74,10 @@ Page(wrapPageLifecycle("EditorPage", {
   },
 
   build() {
-    this.state.theme = storage.getActiveTheme();
+    const { storage, timerManager, display } = this.state.services;
+    const settings = storage.loadSettings();
+    this.state.theme = getThemeById(settings.themeId);
+    display.applyKeepScreenOn(settings.keepOtherScreensOn);
 
     const mode = this.state.params.mode === "edit" ? "edit" : "create";
     const existingTimer =
@@ -86,18 +93,9 @@ Page(wrapPageLifecycle("EditorPage", {
     // Lock page scroll so vertical column drags work cleanly
     try {
       setScrollLock({ lock: true });
-    } catch (e) {
-      logger.warn("setScrollLock error:", e);
+    } catch {
+      // ignore
     }
-
-    // Pure black AMOLED background
-    hmUI.createWidget(hmUI.widget.FILL_RECT, {
-      x: 0,
-      y: 0,
-      w: SCREEN_SIZE,
-      h: SCREEN_SIZE,
-      color: EDITOR_COLORS.BG
-    });
 
     // Screen title
     const titleWidget = hmUI.createWidget(hmUI.widget.TEXT, {
@@ -116,13 +114,9 @@ Page(wrapPageLifecycle("EditorPage", {
 
     this.renderTimeColumns();
     this.renderBottomButtons();
-    this.syncColumns();
-    this.syncOkButton();
 
     this.bindDigitalCrown();
-    if (timerManager.hasRunningSessions()) {
-      this.startBackgroundMonitor();
-    }
+    this.scheduleBackgroundMonitor();
   },
 
   addWidgetListener(widget, eventId, handler) {
@@ -161,7 +155,9 @@ Page(wrapPageLifecycle("EditorPage", {
       disableTouch(colon);
     }
 
+    const accentHex = this.state.theme.hex;
     for (let colIdx = 0; colIdx < 3; colIdx++) {
+      const display = this.state.logic.getColumnDisplay(colIdx);
       const x = EDITOR_LAYOUT.COL_X[colIdx];
       const y = EDITOR_LAYOUT.PICKER_Y;
       const w = EDITOR_LAYOUT.COL_W;
@@ -174,7 +170,7 @@ Page(wrapPageLifecycle("EditorPage", {
         w,
         h,
         radius: EDITOR_LAYOUT.COL_RADIUS,
-        color: EDITOR_COLORS.SURFACE
+        color: display.focused ? EDITOR_COLORS.SURFACE_ACTIVE : EDITOR_COLORS.SURFACE
       });
 
       const border = hmUI.createWidget(hmUI.widget.STROKE_RECT, {
@@ -183,8 +179,8 @@ Page(wrapPageLifecycle("EditorPage", {
         w,
         h,
         radius: EDITOR_LAYOUT.COL_RADIUS,
-        line_width: 2,
-        color: EDITOR_COLORS.BORDER_IDLE
+        line_width: display.focused ? 3 : 1,
+        color: display.focused ? accentHex : EDITOR_COLORS.BORDER_IDLE
       });
       disableTouch(border);
 
@@ -193,7 +189,7 @@ Page(wrapPageLifecycle("EditorPage", {
         y: y + EDITOR_LAYOUT.PREV_OFFSET_Y,
         w,
         h: EDITOR_LAYOUT.PREV_H,
-        text: "00",
+        text: display.prev,
         color: EDITOR_COLORS.TEXT_DIM,
         text_size: EDITOR_LAYOUT.PREV_TEXT_SIZE,
         ...CENTER_ALIGN
@@ -205,8 +201,8 @@ Page(wrapPageLifecycle("EditorPage", {
         y: y + EDITOR_LAYOUT.CURR_OFFSET_Y,
         w,
         h: EDITOR_LAYOUT.CURR_H,
-        text: "00",
-        color: EDITOR_COLORS.TEXT_PRIMARY,
+        text: display.current,
+        color: display.focused ? EDITOR_COLORS.TEXT_PRIMARY : 0xd0d0d5,
         text_size: EDITOR_LAYOUT.CURR_TEXT_SIZE,
         ...CENTER_ALIGN
       });
@@ -217,7 +213,7 @@ Page(wrapPageLifecycle("EditorPage", {
         y: y + EDITOR_LAYOUT.NEXT_OFFSET_Y,
         w,
         h: EDITOR_LAYOUT.NEXT_H,
-        text: "00",
+        text: display.next,
         color: EDITOR_COLORS.TEXT_DIM,
         text_size: EDITOR_LAYOUT.NEXT_TEXT_SIZE,
         ...CENTER_ALIGN
@@ -225,14 +221,32 @@ Page(wrapPageLifecycle("EditorPage", {
       disableTouch(nextText);
 
       this.bindColumnTouch(bg, colIdx, y, h);
-      this.state.colWidgets.push({ bg, border, prevText, currText, nextText, x, y, w, h });
+      this.state.colWidgets.push({
+        bg,
+        border,
+        prevText,
+        currText,
+        nextText,
+        x,
+        y,
+        w,
+        h,
+        lastFocused: display.focused,
+        lastPrev: display.prev,
+        lastCurr: display.current,
+        lastNext: display.next
+      });
     }
   },
 
   bindColumnTouch(targetWidget, colIdx, colY, colH) {
     this.addWidgetListener(targetWidget, hmUI.event.CLICK_DOWN, (info) => {
+      const prevCol = this.state.logic.activeColumn;
       this.state.logic.selectColumn(colIdx);
-      this.syncColumns();
+      if (prevCol !== colIdx) {
+        this.syncColumn(prevCol);
+        this.syncColumn(colIdx);
+      }
       this.state.dragColState = {
         colIdx,
         startY: info.y,
@@ -251,8 +265,8 @@ Page(wrapPageLifecycle("EditorPage", {
         this.state.logic.stepColumn(colIdx, steps);
         drag.lastStepY += consumedPx;
         drag.moved = true;
-        haptic.scrollTick();
-        this.syncColumns();
+        this.state.services.haptic.scrollTick(PAGE_OWNER);
+        this.syncColumn(colIdx);
         this.syncOkButton();
       }
     });
@@ -266,16 +280,18 @@ Page(wrapPageLifecycle("EditorPage", {
       const relY = info.y - colY;
       if (relY < colH * 0.34) {
         this.state.logic.stepColumn(colIdx, -1);
-        haptic.scrollTick();
+        this.state.services.haptic.scrollTick(PAGE_OWNER);
+        this.syncColumn(colIdx);
+        this.syncOkButton();
       } else if (relY > colH * 0.66) {
         this.state.logic.stepColumn(colIdx, 1);
-        haptic.scrollTick();
+        this.state.services.haptic.scrollTick(PAGE_OWNER);
+        this.syncColumn(colIdx);
+        this.syncOkButton();
       } else {
         this.state.logic.selectColumn(colIdx);
-        haptic.scrollTick();
+        this.state.services.haptic.scrollTick(PAGE_OWNER);
       }
-      this.syncColumns();
-      this.syncOkButton();
     });
   },
 
@@ -293,7 +309,7 @@ Page(wrapPageLifecycle("EditorPage", {
       normal_color: EDITOR_COLORS.BTN_CANCEL,
       press_color: EDITOR_COLORS.BTN_CANCEL_PRESS,
       click_func: () => {
-        haptic.tap();
+        this.state.services.haptic.tap(PAGE_OWNER);
         this.state.navigating = true;
         back();
       }
@@ -307,6 +323,10 @@ Page(wrapPageLifecycle("EditorPage", {
     disableTouch(cancelIcon);
 
     // Large OK icon-only button (enabled & disabled variants toggled via prop.VISIBLE for API 3.0 compliance)
+    const canSave = this.state.logic.canSave;
+    const accentHex = this.state.theme.hex;
+    this.state.lastCanSave = canSave;
+
     this.state.okBtnDisabled = hmUI.createWidget(hmUI.widget.FILL_RECT, {
       x: EDITOR_LAYOUT.OK_X,
       y,
@@ -316,6 +336,9 @@ Page(wrapPageLifecycle("EditorPage", {
       color: EDITOR_COLORS.BTN_DISABLED
     });
     disableTouch(this.state.okBtnDisabled);
+    if (canSave) {
+      this.state.okBtnDisabled.setProperty(hmUI.prop.VISIBLE, false);
+    }
 
     this.state.okBtnEnabled = hmUI.createWidget(hmUI.widget.BUTTON, {
       x: EDITOR_LAYOUT.OK_X,
@@ -323,17 +346,22 @@ Page(wrapPageLifecycle("EditorPage", {
       w: EDITOR_LAYOUT.OK_W,
       h,
       radius: EDITOR_LAYOUT.BOTTOM_BTN_RADIUS,
-      normal_color: this.state.theme.hex,
-      press_color: dimColor(this.state.theme.hex, 0.72),
+      normal_color: accentHex,
+      press_color: dimColor(accentHex, 0.72),
       click_func: () => {
         this.handleSave();
       }
     });
+    if (!canSave) {
+      this.state.okBtnEnabled.setProperty(hmUI.prop.VISIBLE, false);
+    }
 
     this.state.okIcon = hmUI.createWidget(hmUI.widget.IMG, {
       x: EDITOR_LAYOUT.OK_ICON_X,
       y: EDITOR_LAYOUT.BOTTOM_ICON_Y,
-      src: isLightColor(this.state.theme.hex)
+      src: !canSave
+        ? "image/ic_check_dim_lg.png"
+        : isLightColor(accentHex)
         ? "image/ic_check_dark_lg.png"
         : "image/ic_check_light_lg.png"
     });
@@ -344,24 +372,27 @@ Page(wrapPageLifecycle("EditorPage", {
     if (!this.state.logic.canSave || this.state.navigating) {
       return;
     }
-    haptic.tap();
+    const { timerManager, haptic } = this.state.services;
+    haptic.tap(PAGE_OWNER);
     const payload = this.state.logic.buildPayload();
     if (this.state.logic.mode === "edit" && this.state.logic.timerId) {
-      timerManager.editTimer(this.state.logic.timerId, payload);
+      timerManager.editTimer(this.state.logic.timerId, payload, { deferIo: true });
     } else {
-      timerManager.createTimer(payload, Date.now());
+      timerManager.createTimer(payload, Date.now(), { deferIo: true });
     }
     this.state.navigating = true;
     back();
   },
 
-  syncColumns() {
+  syncColumn(colIdx) {
+    const refs = this.state.colWidgets[colIdx];
+    if (!refs) return;
     const accentHex = this.state.theme.hex;
-    for (let i = 0; i < 3; i++) {
-      const display = this.state.logic.getColumnDisplay(i);
-      const refs = this.state.colWidgets[i];
-      if (!refs) continue;
+    const display = this.state.logic.getColumnDisplayInto(colIdx, this.state.colDisplayBuf);
 
+    const focusChanged = display.focused !== refs.lastFocused;
+    if (focusChanged) {
+      refs.lastFocused = display.focused;
       refs.bg.setProperty(hmUI.prop.MORE, {
         x: refs.x,
         y: refs.y,
@@ -379,17 +410,37 @@ Page(wrapPageLifecycle("EditorPage", {
         line_width: display.focused ? 3 : 1,
         color: display.focused ? accentHex : EDITOR_COLORS.BORDER_IDLE
       });
+    }
+
+    if (display.prev !== refs.lastPrev) {
+      refs.lastPrev = display.prev;
       refs.prevText.setProperty(hmUI.prop.MORE, { text: display.prev });
+    }
+    if (display.current !== refs.lastCurr || focusChanged) {
+      refs.lastCurr = display.current;
       refs.currText.setProperty(hmUI.prop.MORE, {
         text: display.current,
         color: display.focused ? EDITOR_COLORS.TEXT_PRIMARY : 0xd0d0d5
       });
+    }
+    if (display.next !== refs.lastNext) {
+      refs.lastNext = display.next;
       refs.nextText.setProperty(hmUI.prop.MORE, { text: display.next });
+    }
+  },
+
+  syncColumns() {
+    for (let i = 0; i < 3; i++) {
+      this.syncColumn(i);
     }
   },
 
   syncOkButton() {
     const canSave = this.state.logic.canSave;
+    if (canSave === this.state.lastCanSave) {
+      return;
+    }
+    this.state.lastCanSave = canSave;
     const accentHex = this.state.theme.hex;
     this.state.okBtnEnabled.setProperty(hmUI.prop.VISIBLE, canSave);
     this.state.okBtnDisabled.setProperty(hmUI.prop.VISIBLE, !canSave);
@@ -411,46 +462,50 @@ Page(wrapPageLifecycle("EditorPage", {
           if (KEY_HOME !== undefined && key !== KEY_HOME) return;
           const delta = this.state.logic.processCrownInput(degree, Date.now());
           if (delta === 0) return;
-          haptic.scrollTick();
-          this.syncColumns();
+          this.state.services.haptic.scrollTick(PAGE_OWNER);
+          this.syncColumn(this.state.logic.activeColumn);
           this.syncOkButton();
         }
       });
       this.state.crownActive = true;
-    } catch (e) {
-      logger.warn("onDigitalCrown unavailable:", e);
+    } catch {
+      // ignore
     }
   },
 
-  startBackgroundMonitor() {
+  scheduleBackgroundMonitor() {
     this.stopBackgroundMonitor();
-    this.state.monitorTimer = setInterval(() => {
+    const { timerManager } = this.state.services;
+    const delayMs = timerManager.getNextBackgroundDueDelayMs(Date.now());
+    if (delayMs === null) {
+      return;
+    }
+    this.state.monitorTimer = setTimeout(() => {
+      this.state.monitorTimer = null;
       if (this.state.navigating) return;
-      const finishedId = timerManager.findAndClaimFinishedTimer(Date.now());
+      const finishedId = timerManager.findAndClaimFinishedTimer(Date.now(), null, { deferIo: true });
       if (finishedId) {
         this.state.navigating = true;
-        this.stopBackgroundMonitor();
-        push({
-          url: "page/gt/timer/index.page",
-          params: JSON.stringify({
-            timerId: finishedId,
-            triggerFinishAlert: true,
-            returnToHome: true
-          })
+        setPendingRouteParams({
+          timerId: finishedId,
+          triggerFinishAlert: true,
+          openTimer: true
         });
+        back();
+      } else {
+        this.scheduleBackgroundMonitor();
       }
-    }, MONITOR_INTERVAL_MS);
+    }, Math.max(20, delayMs));
   },
 
   stopBackgroundMonitor() {
     if (this.state.monitorTimer !== null) {
-      clearInterval(this.state.monitorTimer);
+      clearTimeout(this.state.monitorTimer);
       this.state.monitorTimer = null;
     }
   },
 
   onDestroy() {
-    logger.info("Destroying Editor page");
     this.stopBackgroundMonitor();
     this.clearWidgetListeners();
     if (this.state.crownActive) {
@@ -466,6 +521,8 @@ Page(wrapPageLifecycle("EditorPage", {
     } catch {
       // ignore
     }
-    haptic.stop();
+    if (this.state.services && this.state.services.haptic) {
+      this.state.services.haptic.stop(PAGE_OWNER);
+    }
   }
 }));

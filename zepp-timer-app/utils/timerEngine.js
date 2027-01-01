@@ -7,11 +7,107 @@ export const DEFAULT_START_ANGLE = -90;
 export const DEFAULT_SWEEP_ANGLE = 360;
 export const DEFAULT_DIGIT_ANIM_MS = 180;
 export const RING_SEGMENT_MAX_DEG = 3;
+export const RING_BULK_SEGMENT_MAX_DEG = 6;
 export const RING_SEGMENT_OVERLAP_DEG = 0.25;
 export const RING_SUBPIXEL_STEP_DEG = 0.2;
 export const RING_ERASE_TAIL_DEG = 0.6;
 export const RING_TIP_CAP_DEG = 1.5;
 export const ADAPTIVE_MIN_INTERVAL_MS = 1000;
+
+/**
+ * Computes an adaptive frame interval (ms) sampling at least 2x faster than the
+ * outer ring's angular step rate (Nyquist oversampling prevents uneven beat-frequency
+ * pauses/jumps when quantizing to 1-deg native widget.ARC steps), clamped to [minMs, maxMs]
+ * (default 16..50 ms). Pure JS ticks that don't cross a degree boundary skip native IPC.
+ *
+ * @param {number} totalDurationMs
+ * @param {number} [minMs=16]
+ * @param {number} [maxMs=50]
+ * @param {number} [stepDeg=1]
+ * @returns {number}
+ */
+export function computeAdaptiveFrameIntervalMs(
+  totalDurationMs,
+  minMs = 16,
+  maxMs = 50,
+  stepDeg = 1
+) {
+  if (typeof totalDurationMs !== "number" || !Number.isFinite(totalDurationMs) || totalDurationMs <= 0) {
+    return minMs;
+  }
+  const safeStep = typeof stepDeg === "number" && Number.isFinite(stepDeg) && stepDeg > 0 ? stepDeg : 1;
+  const stepsPerCircle = DEFAULT_SWEEP_ANGLE / safeStep;
+  const msPerStep = totalDurationMs / stepsPerCircle;
+  return clamp(Math.floor(msPerStep / 2), minMs, maxMs);
+}
+
+/**
+ * Quantizes a continuous end angle into an integer degree for native widget.ARC
+ * using Math.round so initial motion begins smoothly after 0.5 deg (instead of waiting
+ * a full degree), while preserving a minimum 1-deg sliver whenever endAngle > startAngle.
+ *
+ * @param {number} endAngle
+ * @param {number} [startAngle=DEFAULT_START_ANGLE]
+ * @param {number} [maxAngle=DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE]
+ * @returns {number}
+ */
+export function toArcEndAngle(
+  endAngle,
+  startAngle = DEFAULT_START_ANGLE,
+  maxAngle = DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE
+) {
+  if (typeof endAngle !== "number" || !Number.isFinite(endAngle) || endAngle <= startAngle) {
+    return startAngle;
+  }
+  const rounded = Math.round(endAngle);
+  return clamp(Math.max(startAngle + 1, rounded), startAngle, maxAngle);
+}
+
+/**
+ * Computes an adaptive refresh interval (ms) for active Home screen cards based on
+ * how fast the shortest running timer's progress bar changes by 1 px.
+ *
+ * @param {number|null} minRunningDurationMs - Shortest non-overdue running timer duration, or 0/null if none
+ * @param {number} [cardWidthPx=190]
+ * @param {number} [minMs=200]
+ * @param {number} [maxMs=500]
+ * @returns {number}
+ */
+export function computeHomeRefreshIntervalMs(
+  minRunningDurationMs,
+  cardWidthPx = 190,
+  minMs = 200,
+  maxMs = 500
+) {
+  if (
+    typeof minRunningDurationMs !== "number" ||
+    !Number.isFinite(minRunningDurationMs) ||
+    minRunningDurationMs <= 0 ||
+    !Number.isFinite(cardWidthPx) ||
+    cardWidthPx <= 0
+  ) {
+    return maxMs;
+  }
+  const msPerPx = Math.floor(minRunningDurationMs / cardWidthPx);
+  return clamp(msPerPx, minMs, maxMs);
+}
+
+/**
+ * Computes milliseconds until the next overdue countdown second boundary (-0:01, -0:02, ...)
+ * with a small safety margin so overdue UI updates wake once per second instead of polling.
+ *
+ * @param {number} remainingMs - Expected <= 0
+ * @param {number} [minDelayMs=50]
+ * @returns {number}
+ */
+export function computeOverdueNextTickDelayMs(remainingMs, minDelayMs = 50) {
+  if (typeof remainingMs !== "number" || !Number.isFinite(remainingMs) || remainingMs > 0) {
+    return minDelayMs;
+  }
+  const absMs = Math.abs(remainingMs);
+  const untilNextSec = 1000 - (absMs % 1000);
+  return Math.max(minDelayMs, Math.ceil(untilNextSec) + 20);
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -83,6 +179,33 @@ export function calculateEndAngleFromMs(
 }
 
 /**
+ * Populates { x, w, radius } of a running timer card's progress bar into a caller-provided object
+ * to avoid per-tick allocations in Home refresh loops.
+ *
+ * @param {number} cardX
+ * @param {number} cardW
+ * @param {number} progress
+ * @param {number} [maxRadius=24]
+ * @param {Object} [out={}]
+ * @returns {{ x: number, w: number, radius: number }}
+ */
+export function calculateCardProgressRectInto(
+  cardX,
+  cardW,
+  progress,
+  maxRadius = 24,
+  out = {}
+) {
+  const safeW = Math.max(0, cardW);
+  const p = clamp(progress, 0, 1);
+  const fillW = Math.round(safeW * p);
+  out.x = cardX + (safeW - fillW);
+  out.w = fillW;
+  out.radius = fillW <= 0 ? 0 : Math.min(maxRadius, Math.floor(fillW / 2));
+  return out;
+}
+
+/**
  * Computes the { x, w, radius } of a running timer card's background progress bar
  * shrinking from LEFT TO RIGHT as time elapses (per SPEC.md).
  *  - progress = 1.0 -> full width starting at cardX
@@ -96,12 +219,7 @@ export function calculateEndAngleFromMs(
  * @returns {{ x: number, w: number, radius: number }}
  */
 export function calculateCardProgressRect(cardX, cardW, progress, maxRadius = 24) {
-  const safeW = Math.max(0, cardW);
-  const p = clamp(progress, 0, 1);
-  const fillW = Math.round(safeW * p);
-  const x = cardX + (safeW - fillW);
-  const radius = fillW <= 0 ? 0 : Math.min(maxRadius, Math.floor(fillW / 2));
-  return { x, w: fillW, radius };
+  return calculateCardProgressRectInto(cardX, cardW, progress, maxRadius, {});
 }
 
 /**
@@ -229,28 +347,31 @@ export function fillRingQuadPoints(cx, cy, innerR, outerR, startDeg, endDeg, tar
 }
 
 /**
- * Computes the incremental canvas draw plan when a countdown ring shrinks from prevAngle to nextAngle.
- * Returns null if the change is smaller than minStepDeg, or { mode: "full" } if angle jumped upward.
+ * Zero-allocation variant of planIncrementalRingUpdate() writing into caller-provided `out`.
  *
  * @param {number} prevAngle
  * @param {number} nextAngle
  * @param {number} [startAngle=DEFAULT_START_ANGLE]
  * @param {number} [maxAngle=DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE]
  * @param {number} [minStepDeg=RING_SUBPIXEL_STEP_DEG]
+ * @param {Object} [out={}]
  * @returns {Object|null}
  */
-export function planIncrementalRingUpdate(
+export function planIncrementalRingUpdateInto(
   prevAngle,
   nextAngle,
   startAngle = DEFAULT_START_ANGLE,
   maxAngle = DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE,
-  minStepDeg = RING_SUBPIXEL_STEP_DEG
+  minStepDeg = RING_SUBPIXEL_STEP_DEG,
+  out = {}
 ) {
   const clampedPrev = clamp(prevAngle, startAngle, maxAngle);
   const clampedNext = clamp(nextAngle, startAngle, maxAngle);
 
   if (clampedNext > clampedPrev + minStepDeg) {
-    return { mode: "full", endAngle: clampedNext };
+    out.mode = "full";
+    out.endAngle = clampedNext;
+    return out;
   }
 
   const delta = clampedPrev - clampedNext;
@@ -268,17 +389,44 @@ export function planIncrementalRingUpdate(
   const needsStartEdgeGuard =
     clampedPrev > maxAngle - 1.5 && clampedNext > startAngle + 0.25;
 
-  return {
-    mode: "incremental",
-    eraseStart,
-    eraseEnd,
-    activeTipStart,
-    activeTipEnd,
-    startGuardStart: needsStartEdgeGuard ? startAngle : null,
-    startGuardEnd: needsStartEdgeGuard
-      ? Math.min(clampedNext, startAngle + RING_TIP_CAP_DEG)
-      : null
-  };
+  out.mode = "incremental";
+  out.eraseStart = eraseStart;
+  out.eraseEnd = eraseEnd;
+  out.activeTipStart = activeTipStart;
+  out.activeTipEnd = activeTipEnd;
+  out.startGuardStart = needsStartEdgeGuard ? startAngle : null;
+  out.startGuardEnd = needsStartEdgeGuard
+    ? Math.min(clampedNext, startAngle + RING_TIP_CAP_DEG)
+    : null;
+  return out;
+}
+
+/**
+ * Computes the incremental canvas draw plan when a countdown ring shrinks from prevAngle to nextAngle.
+ * Returns null if the change is smaller than minStepDeg, or { mode: "full" } if angle jumped upward.
+ *
+ * @param {number} prevAngle
+ * @param {number} nextAngle
+ * @param {number} [startAngle=DEFAULT_START_ANGLE]
+ * @param {number} [maxAngle=DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE]
+ * @param {number} [minStepDeg=RING_SUBPIXEL_STEP_DEG]
+ * @returns {Object|null}
+ */
+export function planIncrementalRingUpdate(
+  prevAngle,
+  nextAngle,
+  startAngle = DEFAULT_START_ANGLE,
+  maxAngle = DEFAULT_START_ANGLE + DEFAULT_SWEEP_ANGLE,
+  minStepDeg = RING_SUBPIXEL_STEP_DEG
+) {
+  return planIncrementalRingUpdateInto(
+    prevAngle,
+    nextAngle,
+    startAngle,
+    maxAngle,
+    minStepDeg,
+    {}
+  );
 }
 
 /**

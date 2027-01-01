@@ -8,7 +8,7 @@
  *  - Bottom (y 382..480): Full-width split Cancel & OK icon buttons
  */
 import * as hmUI from "@zos/ui";
-import { px } from "@zos/utils";
+import { px } from "../../../services/px.js";
 
 export const SCREEN_SIZE = px(480);
 

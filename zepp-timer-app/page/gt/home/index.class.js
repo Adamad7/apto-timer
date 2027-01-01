@@ -3,7 +3,11 @@
  * Zero @zos/* imports — 100% testable in Node.js.
  */
 
-import { formatDurationSec, formatCountdownMs } from "../../../utils/format.js";
+import {
+  formatDurationSec,
+  formatCountdownMs,
+  getCountdownSecKey
+} from "../../../utils/format.js";
 import { calculateProgress } from "../../../utils/timerEngine.js";
 import {
   MAX_TIMERS,
@@ -156,9 +160,86 @@ export class HomeScreenLogic {
         isPaused,
         isOverdue,
         remainingMs,
+        secKey: isActive ? getCountdownSecKey(remainingMs) : 0,
         progress,
         displayTime
       };
     });
+  }
+
+  /**
+   * Returns the shortest duration (ms) among currently running non-overdue timers,
+   * or null if no non-overdue running timers exist (used to size Home's refresh interval).
+   *
+   * @param {number} [nowMs=Date.now()]
+   * @returns {number|null}
+   */
+  getShortestRunningDurationMs(nowMs = Date.now()) {
+    let minMs = Infinity;
+    for (let i = 0; i < this.timers.length; i++) {
+      const t = this.timers[i];
+      const session = this.sessions[t.id];
+      if (!session || session.state !== SESSION_STATE.RUNNING) continue;
+      if (computeSessionRemainingMs(session, nowMs) <= 0) continue;
+      const totalMs = t.durationSec * 1000;
+      if (totalMs < minMs) {
+        minMs = totalMs;
+      }
+    }
+    return Number.isFinite(minMs) ? minMs : null;
+  }
+
+  /**
+   * Zero-allocation iteration over currently active cards, writing each card's live
+   * metrics into `outBuf` (skipping string formatting until callers detect a secKey change).
+   *
+   * @param {number} nowMs
+   * @param {Object} outBuf
+   * @param {(card: Object) => void} visitor
+   */
+  forEachActiveCard(nowMs, outBuf, visitor) {
+    for (let i = 0; i < this.timers.length; i++) {
+      const t = this.timers[i];
+      const session = this.sessions[t.id];
+      if (!session) continue;
+      const totalMs = t.durationSec * 1000;
+      const remainingMs = computeSessionRemainingMs(session, nowMs);
+      outBuf.id = t.id;
+      outBuf.isOverdue = remainingMs <= 0;
+      outBuf.remainingMs = remainingMs;
+      outBuf.secKey = getCountdownSecKey(remainingMs);
+      outBuf.progress = calculateProgress(remainingMs, totalMs);
+      visitor(outBuf);
+    }
+  }
+
+  /**
+   * Computes lightweight view models ONLY for currently active timer cards.
+   * Avoids formatting/allocating view models for inactive cards on periodic UI refreshes.
+   *
+   * @param {number} [nowMs=Date.now()]
+   * @returns {Array<Object>}
+   */
+  getActiveCardViewModels(nowMs = Date.now()) {
+    const active = [];
+    for (let i = 0; i < this.timers.length; i++) {
+      const t = this.timers[i];
+      const session = this.sessions[t.id];
+      if (!session) continue;
+      const totalMs = t.durationSec * 1000;
+      const remainingMs = computeSessionRemainingMs(session, nowMs);
+      const isOverdue = remainingMs <= 0;
+      active.push({
+        id: t.id,
+        isActive: true,
+        isRunning: session.state === SESSION_STATE.RUNNING,
+        isPaused: session.state === SESSION_STATE.PAUSED,
+        isOverdue,
+        remainingMs,
+        progress: calculateProgress(remainingMs, totalMs),
+        displayTime: formatCountdownMs(remainingMs)
+      });
+    }
+    return active;
   }
 }

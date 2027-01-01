@@ -25,10 +25,12 @@
 {
   "themeId": "cyan",
   "keepScreenOn": false,
+  "keepOtherScreensOn": false,
   "tickIntervalSec": 0
 }
 ```
-- `keepScreenOn`: `boolean` — global screen wake-lock setting applied while viewing an active timer screen.
+- `keepScreenOn`: `boolean` — screen wake-lock setting applied while viewing the **Active Timer** screen (default `false`).
+- `keepOtherScreensOn`: `boolean` — separate screen wake-lock setting applied across all **other screens** of the app (Timer List / Home, Add/Edit Timer, Settings including Ticking and Theme sub-views; default `false`).
 - `tickIntervalSec`: `0` indicates ticking is disabled (no `null` values). Allowed values when enabled: `-1` (**Adaptive** mode — ticks at half of remaining time down to a 1-second minimum interval) or fixed intervals `1`, `5`, `10`, `15`, `30`, `60` seconds.
 - `themeId`: active accent theme id from the 10-color AMOLED palette (default `"cyan"`).
 
@@ -82,7 +84,7 @@
 ---
 
 ## 5. Active Timer Screen
-- **Outer ring:** solid arc around the entire screen (480×480 px), initially full (360°), smoothly shrinking at ~60 FPS as time elapses.
+- **Outer ring:** solid native `widget.ARC` ring around the entire screen (480×480 px), initially full (360°), shrinking smoothly as time elapses with anti-aliased adaptive refresh cadence (`16–50 ms`).
 - **Top of circle:** clear, enlarged current time indicator (format matching watch settings).
 - **Center:**
   - Enlarged countdown display (up to `104 px`) updating directly without digit animation.
@@ -90,10 +92,10 @@
 - **Bottom of circle:** two enlarged buttons (`152×98 px`, `48×48 px` icons) side by side:
   1. **Cancel** (distinct gray pill background) — stops and resets the timer, then automatically navigates back to the timer list.
   2. **Pause / Resume / Restart** — pauses or resumes the countdown without losing remaining time while counting down; once the timer finishes (`remainingMs <= 0`), transforms into a **Restart** button (with a horizontally mirrored counter-clockwise arrow pointing left) that immediately restarts the countdown from the full original duration.
-- **Keep screen on (global setting):**
-  - Active **only** when the user is directly on an active timer screen and the global **Keep screen on** setting is enabled.
-  - When active, the normal timer screen remains visible continuously (no dedicated AOD view).
-  - On all other screens, or when the global setting is disabled, screen timeout is not blocked.
+- **Keep screen on (split settings for Timer screen vs. Other screens):**
+  - **Timer screen (`keepScreenOn`):** keeps the display awake while viewing an Active Timer screen (no dedicated AOD view). When disabled, normal system screen timeout applies and wake-up relaunch returns to the active timer.
+  - **Other screens (`keepOtherScreensOn`):** independently keeps the display awake on all remaining screens of the app (Timer List / Home, Add/Edit Timer, and Settings including Ticking & Theme sub-views), taking effect immediately when toggled in Settings.
+  - Display wake-locks are synchronized on every screen/view transition and released when disabled or when exiting the app.
 - **Ticking (global interval / adaptive vibrations):**
   - Active **only** when the user is directly on an active timer screen, the timer is actively counting down (`remainingMs > 0`), and the global ticking mode is enabled (`tickIntervalSec !== 0`).
   - In **Adaptive** mode (`tickIntervalSec === -1`), ticks fire at half of the remaining time (`T/2, T/4, T/8, ...`), capped at a minimum 1-second interval (stopping once the next halving falls below 1 second — e.g. for a 1-minute timer: 30s, 15s, 7.5s, 3.75s, 1.875s, and no ticking below that).
@@ -109,10 +111,11 @@
 
 ## 6. Settings Screen & Sub-Screens
 - **App background:** pure black (`0x000000` / `#000000`) — optimal for the Amazfit Balance AMOLED display.
-- **Main Settings screen** displays **3 buttons** with large, legible typography and a single medium-strong haptic confirmation on switch/option changes (soft haptic taps are used for general navigation/actions):
-  1. **Keep screen on** — global ON/OFF toggle switch (persisted in storage).
-  2. **Ticking** — displays current selection (`Off`, `Adaptive`, or `<N>s`) and navigates to a scrollable **Ticking Interval Selection** screen listing `Off` (`0`), `Adaptive` (`-1`, first in the interval list), and all allowed fixed intervals (`1`, `5`, `10`, `15`, `30`, `60` seconds).
-  3. **Theme** — displays the active accent color swatch and navigates to a scrollable **Theme Color Selection** screen listing all **10 predefined colors**.
+- **Main Settings screen** displays **4 scrollable rows** (inside a `VIEW_CONTAINER` above the fixed bottom Back button) with clear typography and a single medium-strong haptic confirmation on switch/option changes (soft haptic taps are used for general navigation/actions):
+  1. **Timer screen — Keep screen on** (`keepScreenOn`) — ON/OFF toggle switch controlling screen wake-lock on the Active Timer screen (persisted in storage).
+  2. **Other screens — Keep screen on** (`keepOtherScreensOn`) — ON/OFF toggle switch controlling screen wake-lock on all other app screens (persisted in storage; takes effect immediately on the Settings screen).
+  3. **Ticking** — displays current selection (`Off`, `Adaptive`, or `<N>s`) and opens a scrollable **Ticking Interval Selection** sub-view listing `Off` (`0`), `Adaptive` (`-1`, first in the interval list), and all allowed fixed intervals (`1`, `5`, `10`, `15`, `30`, `60` seconds).
+  4. **Theme** — displays the active accent color swatch and opens a scrollable **Theme Color Selection** sub-view listing all **10 predefined colors**.
 - **Bottom Back Button on every Settings screen:** all three Settings screens (Main Settings, Ticking Selection, Theme Selection) include a fixed full-width **Back** button filling the entire bottom cap of the 480×480 round screen (`y = 382..480`), allowing one-tap navigation back without requiring a swipe gesture.
 - All settings are persisted in storage; the selected accent color is applied to the add-timer button, active countdown arc, switches, and other accent elements.
 

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   formatDurationSec,
   formatCountdownMs,
+  getCountdownSecKey,
   formatClockTime,
   splitDurationSec,
   combineDurationSec,
@@ -62,6 +63,19 @@ describe("utils/format - formatCountdownMs", () => {
   it("handles invalid inputs safely", () => {
     assert.equal(formatCountdownMs(NaN), "0:00");
     assert.equal(formatCountdownMs(undefined), "0:00");
+  });
+
+  it("produces consistent integer secKeys matching displayed countdown second boundaries", () => {
+    assert.equal(getCountdownSecKey(30000), 30);
+    assert.equal(getCountdownSecKey(29001), 30);
+    assert.equal(getCountdownSecKey(29000), 29);
+    assert.equal(getCountdownSecKey(1), 1);
+    assert.equal(getCountdownSecKey(0), 0);
+    assert.equal(getCountdownSecKey(-999), 0);
+    assert.equal(getCountdownSecKey(-1000), -1);
+    assert.equal(getCountdownSecKey(-1999), -1);
+    assert.equal(getCountdownSecKey(-2000), -2);
+    assert.equal(getCountdownSecKey(NaN), 0);
   });
 });
 

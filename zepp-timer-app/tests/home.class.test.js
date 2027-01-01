@@ -32,6 +32,25 @@ describe("page/gt/home/index.class - HomeScreenLogic", () => {
     assert.equal(cards[1].col, 1);
     assert.equal(cards[1].isActive, false);
     assert.equal(cards[1].displayTime, "0:30");
+
+    // Active-only projection skips inactive cards for low-overhead periodic refreshes
+    const activeOnly = logic.getActiveCardViewModels(160000);
+    assert.equal(activeOnly.length, 1);
+    assert.equal(activeOnly[0].id, "t1");
+    assert.equal(activeOnly[0].displayTime, "2:30");
+    assert.equal(activeOnly[0].progress, 0.5);
+
+    // Zero-allocation active iteration and shortest running duration helpers
+    assert.equal(logic.getShortestRunningDurationMs(160000), 300000);
+    assert.equal(logic.getShortestRunningDurationMs(400000), null); // overdue excluded
+
+    const visited = [];
+    const evalBuf = {};
+    logic.forEachActiveCard(160000, evalBuf, (c) => {
+      assert.equal(c, evalBuf);
+      visited.push({ id: c.id, secKey: c.secKey, isOverdue: c.isOverdue, progress: c.progress });
+    });
+    assert.deepEqual(visited, [{ id: "t1", secKey: 150, isOverdue: false, progress: 0.5 }]);
   });
 
   it("blocks Delete/Edit overlay on running timers and allows it on inactive timers", () => {

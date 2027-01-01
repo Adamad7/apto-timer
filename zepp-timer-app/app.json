@@ -31,11 +31,8 @@
         "page": {
           "pages": [
             "page/gt/home/index.page",
-            "page/gt/timer/index.page",
             "page/gt/editor/index.page",
-            "page/gt/settings/index.page",
-            "page/gt/settings-ticking/index.page",
-            "page/gt/settings-theme/index.page"
+            "page/gt/settings/index.page"
           ]
         }
       },

@@ -19,6 +19,9 @@ export const CROWN_STEP_COOLDOWN_MS = 60;
 export const CROWN_IDLE_RESET_MS = 350;
 
 const COLUMN_COUNTS = Object.freeze([24, 60, 60]);
+const PAD2 = Object.freeze(
+  Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`))
+);
 
 function wrap(value, count) {
   return ((value % count) + count) % count;
@@ -31,7 +34,7 @@ function clamp(value, min, max) {
 }
 
 function pad2(n) {
-  return n < 10 ? `0${n}` : `${n}`;
+  return PAD2[n] !== undefined ? PAD2[n] : n < 10 ? `0${n}` : `${n}`;
 }
 
 /**
@@ -178,21 +181,31 @@ export class TimerEditorLogic {
   }
 
   /**
+   * Populates { prev, current, next, focused } into a caller-provided buffer
+   * for zero-allocation single-column UI updates during crown/drag scrolling.
+   *
+   * @param {number} colIndex
+   * @param {Object} [out={}]
+   */
+  getColumnDisplayInto(colIndex, out = {}) {
+    const count = COLUMN_COUNTS[colIndex] || 60;
+    const curr = this.values[colIndex] || 0;
+    const prev = wrap(curr - 1, count);
+    const next = wrap(curr + 1, count);
+    out.prev = pad2(prev);
+    out.current = pad2(curr);
+    out.next = pad2(next);
+    out.focused = this.activeColumn === colIndex;
+    return out;
+  }
+
+  /**
    * Returns { prev, current, next } two-digit strings for wheel display of a column.
    *
    * @param {number} colIndex
    */
   getColumnDisplay(colIndex) {
-    const count = COLUMN_COUNTS[colIndex] || 60;
-    const curr = this.values[colIndex] || 0;
-    const prev = wrap(curr - 1, count);
-    const next = wrap(curr + 1, count);
-    return {
-      prev: pad2(prev),
-      current: pad2(curr),
-      next: pad2(next),
-      focused: this.activeColumn === colIndex
-    };
+    return this.getColumnDisplayInto(colIndex, {});
   }
 
   buildPayload() {

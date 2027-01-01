@@ -16,17 +16,38 @@ export function parseRouteParams(raw) {
   return {};
 }
 
-export function consumeAppAlarmParam() {
+export function getAppGlobalData() {
   try {
     const app = getApp();
-    const globalData = app?._options?.globalData || app?.globalData;
-    if (globalData && globalData.alarmParam) {
-      const param = parseRouteParams(globalData.alarmParam);
-      globalData.alarmParam = null;
-      return param;
-    }
+    return app?._options?.globalData || app?.globalData || null;
   } catch {
-    // ignore if getApp is unavailable
+    return null;
+  }
+}
+
+export function setPendingRouteParams(params) {
+  const globalData = getAppGlobalData();
+  if (globalData) {
+    globalData.pendingRouteParams = params && typeof params === "object" ? params : null;
+  }
+}
+
+export function consumePendingRouteParams(rawFallback) {
+  const globalData = getAppGlobalData();
+  if (globalData && globalData.pendingRouteParams) {
+    const params = globalData.pendingRouteParams;
+    globalData.pendingRouteParams = null;
+    return params;
+  }
+  return parseRouteParams(rawFallback);
+}
+
+export function consumeAppAlarmParam() {
+  const globalData = getAppGlobalData();
+  if (globalData && globalData.alarmParam) {
+    const param = parseRouteParams(globalData.alarmParam);
+    globalData.alarmParam = null;
+    return param;
   }
   return null;
 }

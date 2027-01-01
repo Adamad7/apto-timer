@@ -299,6 +299,24 @@ export function deleteTimer(timers, timerId) {
 }
 
 /**
+ * Returns true when timerId is already strictly first in the sorted timers array,
+ * meaning touching lastUsedAt would not change persisted sort order.
+ *
+ * @param {Array<Object>} timers
+ * @param {string} timerId
+ * @returns {boolean}
+ */
+export function isTimerAlreadyFirst(timers, timerId) {
+  if (!Array.isArray(timers) || timers.length === 0 || !timerId) {
+    return false;
+  }
+  if (timers[0].id !== timerId) {
+    return false;
+  }
+  return timers.length === 1 || (timers[0].lastUsedAt || 0) > (timers[1].lastUsedAt || 0);
+}
+
+/**
  * Updates a timer's lastUsedAt timestamp and re-sorts descending.
  *
  * @param {Array<Object>} timers
@@ -475,14 +493,95 @@ export function findDueFinishedSessions(sessionsMap, nowMs = Date.now()) {
 }
 
 /**
+ * Zero-allocation scan for the oldest due RUNNING session ID that has reached 0
+ * and hasn't fired its alert yet. Ideal for periodic background polling loops.
+ *
+ * @param {Record<string, Object>} sessionsMap
+ * @param {number} [nowMs=Date.now()]
+ * @param {string|null} [excludeTimerId=null]
+ * @returns {string|null}
+ */
+export function findEarliestDueSessionId(
+  sessionsMap,
+  nowMs = Date.now(),
+  excludeTimerId = null
+) {
+  if (!sessionsMap || typeof sessionsMap !== "object") {
+    return null;
+  }
+  let earliestId = null;
+  let earliestEndAt = Infinity;
+  for (const id in sessionsMap) {
+    const s = sessionsMap[id];
+    if (
+      !s ||
+      s.state !== SESSION_STATE.RUNNING ||
+      s.alarmFired ||
+      s.endAt > nowMs
+    ) {
+      continue;
+    }
+    const tid = s.timerId || id;
+    if (excludeTimerId && tid === excludeTimerId) {
+      continue;
+    }
+    if (s.endAt < earliestEndAt) {
+      earliestEndAt = s.endAt;
+      earliestId = tid;
+    }
+  }
+  return earliestId;
+}
+
+/**
+ * Computes milliseconds until the next RUNNING un-fired session reaches 0.
+ * Returns 0 if a session is already due, a positive ms delay if pending, or null if none exist.
+ * Enables replacing periodic 500ms/1000ms background polling intervals with a single exact setTimeout.
+ *
+ * @param {Record<string, Object>} sessionsMap
+ * @param {number} [nowMs=Date.now()]
+ * @param {string|null} [excludeTimerId=null]
+ * @returns {number|null}
+ */
+export function findNextDueDelayMs(
+  sessionsMap,
+  nowMs = Date.now(),
+  excludeTimerId = null
+) {
+  if (!sessionsMap || typeof sessionsMap !== "object") {
+    return null;
+  }
+  let earliestEndAt = Infinity;
+  for (const id in sessionsMap) {
+    const s = sessionsMap[id];
+    if (!s || s.state !== SESSION_STATE.RUNNING || s.alarmFired) {
+      continue;
+    }
+    const tid = s.timerId || id;
+    if (excludeTimerId && tid === excludeTimerId) {
+      continue;
+    }
+    if (s.endAt < earliestEndAt) {
+      earliestEndAt = s.endAt;
+    }
+  }
+  if (!Number.isFinite(earliestEndAt)) {
+    return null;
+  }
+  const delay = earliestEndAt - nowMs;
+  return delay > 0 ? delay : 0;
+}
+
+/**
  * Returns default global application settings.
  *
- * @returns {{ themeId: string, keepScreenOn: boolean, tickIntervalSec: number }}
+ * @returns {{ themeId: string, keepScreenOn: boolean, keepOtherScreensOn: boolean, tickIntervalSec: number }}
  */
 export function createDefaultSettings() {
   return {
     themeId: DEFAULT_THEME_ID,
     keepScreenOn: false,
+    keepOtherScreensOn: false,
     tickIntervalSec: 0
   };
 }
@@ -491,7 +590,7 @@ export function createDefaultSettings() {
  * Parses persisted global app settings payload, falling back to safe defaults.
  *
  * @param {string|Object|null|undefined} rawPayload
- * @returns {{ themeId: string, keepScreenOn: boolean, tickIntervalSec: number }}
+ * @returns {{ themeId: string, keepScreenOn: boolean, keepOtherScreensOn: boolean, tickIntervalSec: number }}
  */
 export function parseSettingsPayload(rawPayload) {
   if (!rawPayload) {
@@ -512,6 +611,7 @@ export function parseSettingsPayload(rawPayload) {
   return {
     themeId: theme.id,
     keepScreenOn: Boolean(parsed.keepScreenOn),
+    keepOtherScreensOn: Boolean(parsed.keepOtherScreensOn),
     tickIntervalSec: sanitizeTickInterval(parsed.tickIntervalSec)
   };
 }

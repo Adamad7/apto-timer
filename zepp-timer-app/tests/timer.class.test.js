@@ -92,7 +92,7 @@ describe("page/gt/timer/index.class - ActiveTimerLogic", () => {
     const logic = new ActiveTimerLogic({
       timer,
       session,
-      settings: { keepScreenOn: false, tickIntervalSec: 5 },
+      settings: { keepScreenOn: false, keepOtherScreensOn: true, tickIntervalSec: 5 },
       nowMs: 0
     });
 
@@ -213,5 +213,30 @@ describe("page/gt/timer/index.class - ActiveTimerLogic", () => {
     assert.equal(resolveTimerExitNavigation({ launchedFromAlarm: false, returnToHome: false }), "back");
     assert.equal(resolveTimerExitNavigation({ launchedFromAlarm: true, returnToHome: false }), "replace_home");
     assert.equal(resolveTimerExitNavigation({ launchedFromAlarm: false, returnToHome: true }), "replace_home");
+  });
+
+  it("supports zero-allocation evaluateInto() into a reusable buffer with cached second formatting", () => {
+    const timer = { id: "t-buf", durationSec: 10 };
+    const session = createRunningSession(timer, 1000);
+    const logic = new ActiveTimerLogic({ timer, session, nowMs: 1000 });
+    const buf = {};
+
+    const first = logic.evaluateInto(1200, buf);
+    assert.equal(first, buf);
+    assert.equal(first.formattedTime, "0:10");
+
+    // Same displayed second -> reuses cached string & same buffer object
+    const second = logic.evaluateInto(1800, buf);
+    assert.equal(second, buf);
+    assert.equal(second.formattedTime, "0:10");
+
+    // Next second -> updates formattedTime cleanly
+    const third = logic.evaluateInto(2100, buf);
+    assert.equal(third, buf);
+    assert.equal(third.formattedTime, "0:09");
+
+    // Overdue transition -> updates formattedTime to 0:00 then -0:01
+    assert.equal(logic.evaluateInto(11500, buf).formattedTime, "0:00");
+    assert.equal(logic.evaluateInto(12100, buf).formattedTime, "-0:01");
   });
 });
