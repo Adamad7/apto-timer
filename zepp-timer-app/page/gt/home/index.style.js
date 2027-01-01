@@ -22,7 +22,10 @@ export const HOME_COLORS = {
   DELETE_BG: 0xd32f2f,
   DELETE_PRESS: 0xb71c1c,
   OVERLAY_SCRIM: 0x000000,
-  OVERLAY_PANEL: 0x161618
+  OVERLAY_PANEL: 0x161618,
+  BACK_BTN_BG: 0x242429,
+  BACK_BTN_PRESS: 0x383842,
+  BACK_DIVIDER: 0x34343c
 };
 
 export const HEADER_LAYOUT = {
@@ -63,7 +66,7 @@ export const EMPTY_STATE_LAYOUT = {
 
 export const OVERLAY_LAYOUT = {
   TITLE_X: px(60),
-  TITLE_Y: px(84),
+  TITLE_Y: px(74),
   TITLE_W: px(360),
   TITLE_H: px(48),
   TITLE_SIZE: px(36),
@@ -71,14 +74,20 @@ export const OVERLAY_LAYOUT = {
   BTN_W: px(300),
   BTN_H: px(80),
   BTN_RADIUS: px(40),
-  DELETE_Y: px(162),
-  EDIT_Y: px(262),
-  CANCEL_HINT_Y: px(366),
+  DELETE_Y: px(152),
+  EDIT_Y: px(252),
   ICON_SIZE: px(32),
   ICON_OFFSET_X: px(32),
   LABEL_OFFSET_X: px(76),
   LABEL_RIGHT_PAD: px(24),
-  LABEL_SIZE: px(28)
+  LABEL_SIZE: px(28),
+  // Full-width bottom Back button matching Settings screens
+  BACK_BTN_X: px(0),
+  BACK_BTN_Y: px(382),
+  BACK_BTN_W: px(480),
+  BACK_BTN_H: px(98),
+  BACK_ICON_X: px(218),
+  BACK_ICON_Y: px(403)
 };
 
 export function getCardTextSize(displayTime) {

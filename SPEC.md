@@ -61,7 +61,7 @@
   - Users can start another timer independently of those already running.
   - Tapping an already running timer opens its active countdown screen.
 - **Deleting and editing timers:**
-  - Long-pressing an **inactive** timer card on the list opens an **overlay with two buttons**:
+  - Long-pressing an **inactive** timer card on the list opens an **overlay with two action buttons** and a fixed full-width bottom **Back** button (`y = 382..480`, matching the Settings screens) to dismiss the overlay:
     1. **Delete** — deletes the timer immediately on tap (no extra confirmation).
     2. **Edit** — opens the timer creation/edit screen pre-filled with its current values.
   - **Running timers cannot be edited or deleted** — tapping only opens their countdown screen.

@@ -101,7 +101,11 @@ Page(wrapPageLifecycle("HomePage", {
     cardWidgets: {},
     cardEvalBuf: null,
     cardRectBuf: null,
-    overlayWidgets: [],
+    overlayContainer: null,
+    overlayTitle: null,
+    overlayVisible: false,
+    overlayTargetId: null,
+    lastOverlayTitle: "",
     lastLongPressAt: 0,
 
     // Active Timer view state (created once on demand, reused across switches)
@@ -164,7 +168,11 @@ Page(wrapPageLifecycle("HomePage", {
     this.state.cardWidgets = {};
     this.state.cardEvalBuf = {};
     this.state.cardRectBuf = {};
-    this.state.overlayWidgets = [];
+    this.state.overlayContainer = null;
+    this.state.overlayTitle = null;
+    this.state.overlayVisible = false;
+    this.state.overlayTargetId = null;
+    this.state.lastOverlayTitle = "";
     this.state.lastLongPressAt = 0;
 
     this.state.timerBuilt = false;
@@ -333,7 +341,7 @@ Page(wrapPageLifecycle("HomePage", {
         if (
           !canAdd ||
           this.state.activeView !== "home" ||
-          this.state.overlayWidgets.length > 0 ||
+          this.state.overlayVisible ||
           this.state.navigating
         ) {
           return;
@@ -367,7 +375,7 @@ Page(wrapPageLifecycle("HomePage", {
       click_func: () => {
         if (
           this.state.activeView !== "home" ||
-          this.state.overlayWidgets.length > 0 ||
+          this.state.overlayVisible ||
           this.state.navigating
         ) {
           return;
@@ -509,7 +517,7 @@ Page(wrapPageLifecycle("HomePage", {
   handleCardTap(timerId) {
     if (
       this.state.activeView !== "home" ||
-      this.state.overlayWidgets.length > 0 ||
+      this.state.overlayVisible ||
       this.state.navigating
     ) {
       return;
@@ -533,7 +541,7 @@ Page(wrapPageLifecycle("HomePage", {
   handleCardLongPress(timerId) {
     if (
       this.state.activeView !== "home" ||
-      this.state.overlayWidgets.length > 0 ||
+      this.state.overlayVisible ||
       this.state.navigating
     ) {
       return;
@@ -552,41 +560,74 @@ Page(wrapPageLifecycle("HomePage", {
     const target = this.state.logic.getOverlayTarget();
     if (!target) return;
 
-    if (this.state.homeContainer && typeof this.state.homeContainer.setEnable === "function") {
-      this.state.homeContainer.setEnable(false);
+    this.state.overlayTargetId = target.id;
+    this.state.overlayVisible = true;
+    setContainerVisible(this.state.homeContainer, false);
+
+    if (!this.state.overlayContainer) {
+      this.buildActionOverlay(target.formattedDuration);
+    } else {
+      if (target.formattedDuration !== this.state.lastOverlayTitle) {
+        this.state.lastOverlayTitle = target.formattedDuration;
+        this.state.overlayTitle.setProperty(hmUI.prop.MORE, {
+          text: target.formattedDuration
+        });
+      }
+      setContainerVisible(this.state.overlayContainer, true);
     }
 
-    const widgets = [];
+    if (typeof hmUI.redraw === "function") {
+      try {
+        hmUI.redraw();
+      } catch {
+        // ignore
+      }
+    }
+  },
 
-    const backdrop = hmUI.createWidget(hmUI.widget.BUTTON, {
+  buildActionOverlay(initialTitle) {
+    // Dedicated VIEW_CONTAINER above homeContainer (z_index: 1 > 0) so the overlay
+    // is never occluded by Home's scrollable VIEW_CONTAINER layer.
+    const container = hmUI.createWidget(hmUI.widget.VIEW_CONTAINER, {
       x: 0,
       y: 0,
       w: SCREEN_SIZE,
       h: SCREEN_SIZE,
+      scroll_enable: 0,
+      z_index: 1,
+      modal: 0
+    });
+    this.state.overlayContainer = container;
+
+    container.createWidget(hmUI.widget.BUTTON, {
+      x: 0,
+      y: 0,
+      w: SCREEN_SIZE,
+      h: OVERLAY_LAYOUT.BACK_BTN_Y,
       normal_color: HOME_COLORS.OVERLAY_SCRIM,
       press_color: HOME_COLORS.OVERLAY_SCRIM,
       click_func: () => {
+        if (!this.state.overlayVisible || this.state.navigating) return;
         this.state.services.haptic.tap(PAGE_OWNER);
         this.hideActionOverlay();
       }
     });
-    widgets.push(backdrop);
 
-    const title = hmUI.createWidget(hmUI.widget.TEXT, {
+    this.state.lastOverlayTitle = initialTitle;
+    this.state.overlayTitle = container.createWidget(hmUI.widget.TEXT, {
       x: OVERLAY_LAYOUT.TITLE_X,
       y: OVERLAY_LAYOUT.TITLE_Y,
       w: OVERLAY_LAYOUT.TITLE_W,
       h: OVERLAY_LAYOUT.TITLE_H,
-      text: target.formattedDuration,
+      text: initialTitle,
       color: HOME_COLORS.TEXT_PRIMARY,
       text_size: OVERLAY_LAYOUT.TITLE_SIZE,
       ...TEXT_CENTER_ALIGN
     });
-    disableTouch(title);
-    widgets.push(title);
+    disableTouch(this.state.overlayTitle);
 
     // Delete button — removes timer and refreshes Home container in place (no router replace!)
-    const deleteBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
+    container.createWidget(hmUI.widget.BUTTON, {
       x: OVERLAY_LAYOUT.BTN_X,
       y: OVERLAY_LAYOUT.DELETE_Y,
       w: OVERLAY_LAYOUT.BTN_W,
@@ -595,23 +636,11 @@ Page(wrapPageLifecycle("HomePage", {
       normal_color: HOME_COLORS.DELETE_BG,
       press_color: HOME_COLORS.DELETE_PRESS,
       click_func: () => {
-        const { timerManager, haptic } = this.state.services;
-        haptic.tap(PAGE_OWNER);
-        timerManager.removeTimer(target.id, { deferIo: true });
-        this.hideActionOverlay();
-        this.buildHomeContainer(Date.now());
-        if (typeof hmUI.redraw === "function") {
-          try {
-            hmUI.redraw();
-          } catch {
-            // ignore
-          }
-        }
+        this.handleOverlayDelete();
       }
     });
-    widgets.push(deleteBtn);
 
-    const deleteIcon = hmUI.createWidget(hmUI.widget.IMG, {
+    const deleteIcon = container.createWidget(hmUI.widget.IMG, {
       x: OVERLAY_LAYOUT.BTN_X + OVERLAY_LAYOUT.ICON_OFFSET_X,
       y:
         OVERLAY_LAYOUT.DELETE_Y +
@@ -619,9 +648,8 @@ Page(wrapPageLifecycle("HomePage", {
       src: "image/ic_delete.png"
     });
     disableTouch(deleteIcon);
-    widgets.push(deleteIcon);
 
-    const deleteLabel = hmUI.createWidget(hmUI.widget.TEXT, {
+    const deleteLabel = container.createWidget(hmUI.widget.TEXT, {
       x: OVERLAY_LAYOUT.BTN_X + OVERLAY_LAYOUT.LABEL_OFFSET_X,
       y: OVERLAY_LAYOUT.DELETE_Y,
       w: OVERLAY_LAYOUT.BTN_W - OVERLAY_LAYOUT.LABEL_OFFSET_X - OVERLAY_LAYOUT.LABEL_RIGHT_PAD,
@@ -633,9 +661,8 @@ Page(wrapPageLifecycle("HomePage", {
       align_v: hmUI.align.CENTER_V
     });
     disableTouch(deleteLabel);
-    widgets.push(deleteLabel);
 
-    const editBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
+    container.createWidget(hmUI.widget.BUTTON, {
       x: OVERLAY_LAYOUT.BTN_X,
       y: OVERLAY_LAYOUT.EDIT_Y,
       w: OVERLAY_LAYOUT.BTN_W,
@@ -644,20 +671,11 @@ Page(wrapPageLifecycle("HomePage", {
       normal_color: HOME_COLORS.BTN_NEUTRAL,
       press_color: HOME_COLORS.BTN_NEUTRAL_PRESS,
       click_func: () => {
-        this.state.services.haptic.tap(PAGE_OWNER);
-        const editId = target.id;
-        this.hideActionOverlay();
-        this.state.navigating = true;
-        this.stopRefreshLoop();
-        this.stopHomeBgDueTimer();
-        this.unbindBackHandlers();
-        setPendingRouteParams({ mode: "edit", timerId: editId });
-        push({ url: "page/gt/editor/index.page" });
+        this.handleOverlayEdit();
       }
     });
-    widgets.push(editBtn);
 
-    const editIcon = hmUI.createWidget(hmUI.widget.IMG, {
+    const editIcon = container.createWidget(hmUI.widget.IMG, {
       x: OVERLAY_LAYOUT.BTN_X + OVERLAY_LAYOUT.ICON_OFFSET_X,
       y:
         OVERLAY_LAYOUT.EDIT_Y +
@@ -665,9 +683,8 @@ Page(wrapPageLifecycle("HomePage", {
       src: "image/ic_edit.png"
     });
     disableTouch(editIcon);
-    widgets.push(editIcon);
 
-    const editLabel = hmUI.createWidget(hmUI.widget.TEXT, {
+    const editLabel = container.createWidget(hmUI.widget.TEXT, {
       x: OVERLAY_LAYOUT.BTN_X + OVERLAY_LAYOUT.LABEL_OFFSET_X,
       y: OVERLAY_LAYOUT.EDIT_Y,
       w: OVERLAY_LAYOUT.BTN_W - OVERLAY_LAYOUT.LABEL_OFFSET_X - OVERLAY_LAYOUT.LABEL_RIGHT_PAD,
@@ -679,34 +696,92 @@ Page(wrapPageLifecycle("HomePage", {
       align_v: hmUI.align.CENTER_V
     });
     disableTouch(editLabel);
-    widgets.push(editLabel);
 
-    this.state.overlayWidgets = widgets;
+    // Full-width bottom Back button matching Settings screens
+    container.createWidget(hmUI.widget.BUTTON, {
+      x: OVERLAY_LAYOUT.BACK_BTN_X,
+      y: OVERLAY_LAYOUT.BACK_BTN_Y,
+      w: OVERLAY_LAYOUT.BACK_BTN_W,
+      h: OVERLAY_LAYOUT.BACK_BTN_H,
+      radius: 0,
+      normal_color: HOME_COLORS.BACK_BTN_BG,
+      press_color: HOME_COLORS.BACK_BTN_PRESS,
+      click_func: () => {
+        if (!this.state.overlayVisible || this.state.navigating) return;
+        this.state.services.haptic.tap(PAGE_OWNER);
+        this.hideActionOverlay();
+      }
+    });
+
+    const backDivider = container.createWidget(hmUI.widget.FILL_RECT, {
+      x: OVERLAY_LAYOUT.BACK_BTN_X,
+      y: OVERLAY_LAYOUT.BACK_BTN_Y,
+      w: OVERLAY_LAYOUT.BACK_BTN_W,
+      h: 1,
+      color: HOME_COLORS.BACK_DIVIDER
+    });
+    disableTouch(backDivider);
+
+    const backIcon = container.createWidget(hmUI.widget.IMG, {
+      x: OVERLAY_LAYOUT.BACK_ICON_X,
+      y: OVERLAY_LAYOUT.BACK_ICON_Y,
+      src: "image/ic_back_lg.png"
+    });
+    disableTouch(backIcon);
   },
 
-  hideActionOverlay() {
-    if (this.state.logic) {
-      this.state.logic.closeOverlay();
-    }
-    const hadOverlay = this.state.overlayWidgets.length > 0;
-    for (let i = 0; i < this.state.overlayWidgets.length; i++) {
+  handleOverlayDelete() {
+    if (!this.state.overlayVisible || this.state.navigating) return;
+    const targetId = this.state.overlayTargetId;
+    if (!targetId) return;
+    const { timerManager, haptic } = this.state.services;
+    haptic.tap(PAGE_OWNER);
+    timerManager.removeTimer(targetId, { deferIo: true });
+    this.hideActionOverlay({ restoreHome: false });
+    this.buildHomeContainer(Date.now());
+    if (typeof hmUI.redraw === "function") {
       try {
-        hmUI.deleteWidget(this.state.overlayWidgets[i]);
+        hmUI.redraw();
       } catch {
         // ignore
       }
     }
-    this.state.overlayWidgets = [];
+  },
 
-    if (
-      this.state.activeView === "home" &&
-      this.state.homeContainer &&
-      typeof this.state.homeContainer.setEnable === "function"
-    ) {
-      this.state.homeContainer.setEnable(true);
+  handleOverlayEdit() {
+    if (!this.state.overlayVisible || this.state.navigating) return;
+    const editId = this.state.overlayTargetId;
+    if (!editId) return;
+    this.state.services.haptic.tap(PAGE_OWNER);
+    this.hideActionOverlay({ restoreHome: false });
+    this.state.navigating = true;
+    this.stopRefreshLoop();
+    this.stopHomeBgDueTimer();
+    this.unbindBackHandlers();
+    setPendingRouteParams({ mode: "edit", timerId: editId });
+    push({ url: "page/gt/editor/index.page" });
+  },
+
+  hideActionOverlay({ restoreHome = true } = {}) {
+    if (this.state.logic) {
+      this.state.logic.closeOverlay();
+    }
+    const hadOverlay = this.state.overlayVisible;
+    this.state.overlayVisible = false;
+    this.state.overlayTargetId = null;
+
+    if (this.state.overlayContainer) {
+      setContainerVisible(this.state.overlayContainer, false);
     }
 
-    if (hadOverlay && typeof hmUI.redraw === "function") {
+    if (restoreHome && this.state.activeView === "home" && this.state.homeContainer) {
+      setContainerVisible(this.state.homeContainer, true);
+      if (hadOverlay && this.state.logic && this.state.logic.hasActiveSessions) {
+        this.syncActiveHomeCards(Date.now());
+      }
+    }
+
+    if (hadOverlay && restoreHome && typeof hmUI.redraw === "function") {
       try {
         hmUI.redraw();
       } catch {
@@ -751,7 +826,7 @@ Page(wrapPageLifecycle("HomePage", {
       const fireNow = Date.now();
       const finishedId = timerManager.findAndClaimFinishedTimer(fireNow, null, { deferIo: true });
       if (finishedId) {
-        this.hideActionOverlay();
+        this.hideActionOverlay({ restoreHome: false });
         this.openTimerView(finishedId, { triggerFinishAlert: true, nowMs: fireNow });
       } else {
         this.scheduleHomeBgDueTimer(fireNow);
@@ -767,7 +842,9 @@ Page(wrapPageLifecycle("HomePage", {
   },
 
   handleRefreshTick() {
-    if (this.state.navigating || this.state.activeView !== "home") return;
+    if (this.state.navigating || this.state.activeView !== "home" || this.state.overlayVisible) {
+      return;
+    }
     this.syncActiveHomeCards(Date.now());
   },
 
@@ -879,7 +956,7 @@ Page(wrapPageLifecycle("HomePage", {
     this.stopHomeBgDueTimer();
     this.stopFrameLoop();
     this.stopBgDueTimer();
-    this.hideActionOverlay();
+    this.hideActionOverlay({ restoreHome: false });
     // Hold any pending flash/alarm writes while the Active Timer arc is animating
     timerManager.cancelScheduledAlarmFlush();
 
