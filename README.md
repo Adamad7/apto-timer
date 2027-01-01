@@ -133,7 +133,7 @@ apto-timer/
 ├── SPEC.md                          # Authoritative functional requirements specification
 ├── ARCHITECTURE.md                  # Detailed system architecture & data flow documentation
 ├── AGENTS.md                        # Workspace engineering & Zepp OS compliance rules
-└── zepp-timer-app/                  # Zepp OS 3.0 smartwatch application (ESM)
+└── apto-timer/                  # Zepp OS 3.0 smartwatch application (ESM)
     ├── app.json                     # Zepp OS 3.0 manifest (3 pages, permissions, i18n)
     ├── app.js                       # App entry point, singleton services & alarm wakeup handling
     ├── assets/gt.r/                 # 480×480 round display icons & PNG assets
@@ -183,7 +183,7 @@ For full technical specifications and architecture diagrams, see [`SPEC.md`](./S
 All core math, formatting, session orchestration, and screen state machines run directly in Node.js with zero external test dependencies:
 
 ```bash
-cd zepp-timer-app
+cd apto-timer
 npm test
 ```
 
@@ -191,7 +191,7 @@ npm test
 1. Launch the **Zepp OS Device Simulator** and select **Amazfit Balance** (480×480 round).
 2. Run:
    ```bash
-   cd zepp-timer-app
+   cd apto-timer
    zeus dev
    ```
 
@@ -199,22 +199,22 @@ npm test
 Ensure you are logged in (`zeus login`) and Developer Mode is enabled in the Zepp phone app, then generate a QR code to install directly on your watch:
 
 ```bash
-cd zepp-timer-app
+cd apto-timer
 zeus preview
 ```
 
 ### Build Production Package (`.zab`)
 ```bash
-cd zepp-timer-app
+cd apto-timer
 zeus build
 ```
-The compiled `.zab` package is generated in `zepp-timer-app/dist/`.
+The compiled `.zab` package is generated in `apto-timer/dist/`.
 
 ---
 
 ## Permissions
 
-Declared in [`zepp-timer-app/app.json`](./zepp-timer-app/app.json):
+Declared in [`apto-timer/app.json`](./apto-timer/app.json):
 
 | Permission | Purpose |
 |---|---|

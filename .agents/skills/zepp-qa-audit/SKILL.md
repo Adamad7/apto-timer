@@ -9,8 +9,8 @@ description: >-
 
 # Apto-Timer QA, Testing & Audit Runbook
 
-## 1. Unit Testing (`zepp-timer-app/tests/`)
-Run the suite from `zepp-timer-app/`:
+## 1. Unit Testing (`apto-timer/tests/`)
+Run the suite from `apto-timer/`:
 ```bash
 npm test
 ```

@@ -1,4 +1,4 @@
-# zepp-timer-app — Subproject Rules
+# apto-timer — Subproject Rules
 
 Inherits root `AGENTS.md` invariants. Subproject-specific constraints:
 

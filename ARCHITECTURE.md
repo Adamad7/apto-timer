@@ -20,7 +20,7 @@
 ## 2. Niezmienniki Architektoniczne
 
 1. **Izolacja Czystego Rdzenia (Pure Core Isolation):**
-   Moduły w `zepp-timer-app/utils/` oraz klasy logiczne `zepp-timer-app/page/**/*.class.js` **nigdy** nie importują `@zos/*`, `@zeppos/*`, DOM ani API sprzętowych. Muszą uruchamiać się i być w 100% testowalne bezpośrednio w Node.js bez mocków SDK.
+   Moduły w `apto-timer/utils/` oraz klasy logiczne `apto-timer/page/**/*.class.js` **nigdy** nie importują `@zos/*`, `@zeppos/*`, DOM ani API sprzętowych. Muszą uruchamiać się i być w 100% testowalne bezpośrednio w Node.js bez mocków SDK.
 2. **Wzorzec Trójpodziału Ekranu (Screen Triad Pattern):**
    Każdy ekran w `page/gt/<ekran>/` składa się z trzech rozdzielonych plików:
    - `index.page.js` — kontroler cyklu życia Zepp OS (`Page(wrapPageLifecycle(...))`: `onInit`, `build`, `onDestroy` z przechwytywaniem i logowaniem stosu błędów), tworzenie i mutowanie widżetów (`setProperty`), obsługa zdarzeń dotykowych / koronki oraz timerów pętli UI.
@@ -48,7 +48,7 @@ apto-timer/
 ├── AGENTS.md                        # Reguły pracy agenta i niezmienniki projektu
 ├── SPEC.md                          # Specyfikacja wymagań funkcjonalnych
 ├── ARCHITECTURE.md                  # Ten dokument — główna architektura systemu
-└── zepp-timer-app/
+└── apto-timer/
     ├── app.json                     # Manifest Zepp OS 3.0 (strony, uprawnienia, i18n)
     ├── app.js                       # Punkt wejścia aplikacji i obsługa wybudzenia z alarmu
     ├── assets/
@@ -281,7 +281,7 @@ app.js (onCreate — opcjonalny parametr wybudzenia z @zos/alarm)
 
 ## 7. Strategia Testowania i Weryfikacji
 
-- **Testy jednostkowe (`zepp-timer-app/tests/*.test.js`):** uruchamiane poleceniem `npm test` (Node.js ESM bez emulatora). Pokrywają wszystkie moduły w `utils/` oraz klasy `*.class.js` wszystkich 6 ekranów:
+- **Testy jednostkowe (`apto-timer/tests/*.test.js`):** uruchamiane poleceniem `npm test` (Node.js ESM bez emulatora). Pokrywają wszystkie moduły w `utils/` oraz klasy `*.class.js` wszystkich 6 ekranów:
   - formatowanie czasu dodatniego, zera, wartości ujemnych (`-0:05`), pełnego zakresu `0:00:01–23:59:59`, formatu 12h/24h,
   - matematykę łuku, paska postępu kurczącego się od lewej do prawej i animacji zmiany cyfry,
   - serializację i walidację uszkodzonego JSON, limity 20 timerów, brak `null` w `tickIntervalSec`, sortowanie `lastUsedAt`, migrację ze starszych danych per-timer,

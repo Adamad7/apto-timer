@@ -1,7 +1,7 @@
 # Apto-Timer — Workspace Agent Rules
 
 ## Repository Map
-- `zepp-timer-app/` — Amazfit Balance smartwatch app (Zepp OS 3.0 / API 3, 480×480 round AMOLED, ESM `"type": "module"`).
+- `apto-timer/` — Amazfit Balance smartwatch app (Zepp OS 3.0 / API 3, 480×480 round AMOLED, ESM `"type": "module"`).
 - *(Future)* Mobile companion apps sharing pure core logic.
 
 ## Architectural Invariants
@@ -12,12 +12,12 @@
 5. **Simplicity:** Favor small, single-purpose modules over unnecessary abstractions.
 6. **Living Documentation:** `SPEC.md` and `ARCHITECTURE.md` are the authoritative specification and architecture documents. Any future change to functionality, data models, UI flows, or architecture MUST also update `SPEC.md` and/or `ARCHITECTURE.md` accordingly.
 
-## Commands (`zepp-timer-app/`)
+## Commands (`apto-timer/`)
 - Unit tests: `npm test` (`node --test tests/*.test.js`)
 - Build bundle: `zeus build`
 
 ## On-Demand Skills & Zepp OS Compliance
-- **Mandatory Zepp OS Skills Adherence:** All agents working on `zepp-timer-app/` **MUST** follow the guidelines, API rules (`API_LEVEL`), widget constraints, and best practices defined in the workspace Zepp OS skills under `.agents/skills/`:
+- **Mandatory Zepp OS Skills Adherence:** All agents working on `apto-timer/` **MUST** follow the guidelines, API rules (`API_LEVEL`), widget constraints, and best practices defined in the workspace Zepp OS skills under `.agents/skills/`:
   - `zepp-os-fundamentals` — `app.json` manifest, permissions, targets, `designWidth`, runtime contexts.
   - `zepp-os-navigation-lifecycle` — `App()`/`Page()` lifecycle, `@zos/router`, `@zos/page` scroll/swipe.
   - `zepp-os-ui` — `@zos/ui` widgets, `setProperty` constraints, `px()` screen adaptation, `redraw()`, events.
